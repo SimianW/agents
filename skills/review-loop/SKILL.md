@@ -7,9 +7,9 @@ description: Use before pushing or merging a change that meets the repo's review
 
 A **panel** of two models from two families reviews the diff **blind**
 and in parallel. You, the lead, merge their findings into one **ledger**,
-**cross-check** every solo finding with the other seat, fix what holds up in
-one batch, and re-check narrowly. Evidence settles findings, not votes or
-confidence.
+**cross-check** unconfirmed or contested solo findings with the other seat,
+fix what holds up in one batch, and re-check narrowly. Evidence settles
+findings, not votes or confidence.
 
 Make the smallest changes that settle confirmed findings. Watch for scope
 creep, and push back with evidence.
@@ -117,7 +117,11 @@ checker):
 python3 -c 'import hashlib,subprocess,sys; g=lambda *a:subprocess.check_output(["git",*a],text=True).strip(); b,h=g("merge-base",sys.argv[2],sys.argv[1]),sys.argv[2]; t=lambda r:g("rev-parse","--verify",r+"^{tree}"); print(hashlib.sha256((t(b)+".."+t(h)+"\n").encode()).hexdigest()[:12])' <base> <head>
 ```
 
-State intent and out-of-scope in 1-2 sentences. Copy the PR body's (or
+State intent and out-of-scope in 1-2 sentences. Before round 1, check
+`git diff --shortstat <base> <head>` (or `python3 scripts/pr-size.py` when
+present): when the change spans two unrelated top-level modules and
+approaches `size/XL` (~500+ behavior lines), pause and ask the user whether
+to split it into stacked PRs before starting the panel. Copy the PR body's (or
 draft evidence's) `Existing tests modified/removed` entry into the brief's
 `Test changes:` line, or write `None`.
 Run covering checks; send only code that passes them. If a check needs
@@ -139,6 +143,12 @@ the turn ends with no message.
 
 If the repo has `CODING_STANDARDS.md`, paste its full text where the brief
 says `Standards`; otherwise drop that block and the `### Standards` table.
+If the diff adds or edits an agent steering file or operational
+runbook/checklist (`AGENTS.md`, `CLAUDE.md`, `docs/agents/*`, or a manual
+test/release guide), append this line to the brief: `Runbook check: walk
+every step from a clean environment; flag missing prerequisites,
+permissions or prompts, and any step that can alter or wipe the user's
+existing setup.`
 
 ```
 Review only. Do not edit, commit, push, comment on PRs, or start subagents.
@@ -192,13 +202,18 @@ stable across rounds; write "None." under Findings when there are none.
 - Seats that agree on a finding but not its severity: set it yourself from
   the evidence. Lowering a seat's blocker or should needs your own evidence
   (repro, trace) in the ledger.
-- Solo blocker or should: goes to cross-check. Solo nit: you decide alone.
+- Solo blocker or should: if it includes a reproducible failing test or an
+  unambiguous static crash/fault path **and** you verify it in code and
+  agree to fix it, mark it **confirmed** directly and skip cross-check. Send
+  all other solo blockers and shoulds (uncertain, likely decline or
+  downgrade, no repro, or design trade-off) to cross-check. Solo nit: you
+  decide alone.
 
 ## 4. Cross-check
 
-Send each seat, in parallel, the solo blockers and shoulds the *other* seat
-raised: one call per seat, all its findings in one list, with the raising
-seat's name left out.
+Send each seat, in parallel, the unconfirmed solo blockers and shoulds the
+*other* seat raised: one call per seat, all its findings in one list, with
+the raising seat's name left out. Skip the call for a seat that has none.
 
 ```
 Check findings only. Do not edit, commit, push, or start subagents.
@@ -206,12 +221,15 @@ Repo: <abs path> Base: <sha> Head: <sha> Intent: <intent>
 See: git diff <base> <head> [-- <paths>]
 For each finding, read the code and decide confirm, refute, or unsure.
 Back confirm or refute with evidence: a file:line trace, a repro, or test output.
+When you refute a finding, also inspect the surrounding ±15 lines for any
+adjacent boundary, window, or state-transition bug sharing the same
+invariant; report it as a new finding with evidence, or write "adjacent: clean".
 
 - **L2 · should** `<file>:<line>`: <claim>
   **Evidence given:** <evidence>
 
 Reply in Markdown, one line per finding:
-- **L2:** confirm | refute | unsure: <evidence>
+- **L2:** confirm | refute (adjacent: clean | <new bug + evidence>) | unsure: <evidence>
 ```
 
 The other seat is the only checker. Settle each finding:
@@ -219,7 +237,7 @@ The other seat is the only checker. Settle each finding:
 | Checker | Result |
 |---|---|
 | confirms with evidence | **confirmed** |
-| refutes with evidence | `declined` as a nit |
+| refutes with evidence | check the underlying invariant yourself once; if the adjacent code is clean, `declined` as a nit; if refutation or your check surfaces an adjacent bug, log it as a new `L` id and fix it |
 | anything else | you judge from the evidence; still unclear: `disputed` |
 
 You may still dispute a confirmed finding, with evidence.
@@ -253,10 +271,19 @@ the loop.
 Start one only if budget remains and a finding is `disputed` or step 5
 changed any file at tier 1 or above: behavior code, or an agent steering file
 (`AGENTS.md` or `CLAUDE.md` in any folder, `CODING_STANDARDS.md`,
-`docs/bugfix.md`, `docs/agents/*`). Start every seat in parallel with a fresh
-call: the round 1 brief with the new `<head>`, the ledger (`fixed:` /
-`disputed:` / `declined:` + evidence), the same base, and the change since
-last round. Each seat's scope is:
+`docs/bugfix.md`, `docs/agents/*`). By default, start every seat in parallel
+with a fresh call: the round 1 brief with the new `<head>`, the ledger
+(`fixed:` / `disputed:` / `declined:` + evidence), the same base, and the
+change since last round.
+
+**Single-seat re-check:** on a tier 1 change, you may run **only** the
+raising seat when all four hold: (1) no finding is `disputed`, and the other
+seat already approved the prior round with no fixed, open, disputed, or
+declined/downgraded blocker or should of its own; (2) every fixed blocker or
+should came from that single seat; (3) the fix diff since last round is ≤ 40
+behavior lines and adds no new control-flow branch or new file; and (4) no
+tier 2 / high-risk file was touched. The already-approving seat is skipped
+for that round. Each seat that runs has this scope:
 
 - its own ids that are fixed, open, or disputed;
 - its own blockers and shoulds you declined or downgraded, so it can answer;
@@ -271,9 +298,10 @@ steps 3-5.
 ## 7. Stop and ship
 
 **Approved:** the last round reviewed the committed `<sha>` you will record
-in the PR, every approving seat's Verdict header hash equals
-`diff-hash <base> <sha>` for that commit, and after its merge and
-cross-check no blocker or should is `open` or `disputed`. A hash mismatch
+in the PR, every seat that ran in the last round has a Verdict header hash
+matching `diff-hash <base> <sha>` for that commit (any seat skipped by a
+single-seat re-check already approved the prior round), and after its merge
+and cross-check no blocker or should is `open` or `disputed`. A hash mismatch
 means a seat reviewed other content: re-run that seat on `<sha>`.
 A seat's CHANGES verdict does not block when all of its findings were
 declined or refuted. You have no concern of your own. If only Tier-0
