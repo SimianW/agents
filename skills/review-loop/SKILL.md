@@ -221,9 +221,12 @@ Repo: <abs path> Base: <sha> Head: <sha> Intent: <intent>
 See: git diff <base> <head> [-- <paths>]
 For each finding, read the code and decide confirm, refute, or unsure.
 Back confirm or refute with evidence: a file:line trace, a repro, or test output.
-When you refute a finding, also inspect the surrounding ±15 lines for any
-adjacent boundary, window, or state-transition bug sharing the same
-invariant; report it as a new finding with evidence, or write "adjacent: clean".
+When you refute a finding on stateful, windowed, or branching code, do not stop
+at refuting the reported trace: trace every read and write of the involved state
+in the enclosing function against the stated intent (not just the PR's new tests)
+and try 2-3 minimal boundary sequences (such as an idle/grace step, a gap between
+calls, reset/re-entry, or early exit). Report any real bug on a real path
+introduced or worsened by this diff with a repro trace, or write "adjacent: clean".
 
 - **L2 · should** `<file>:<line>`: <claim>
   **Evidence given:** <evidence>
@@ -237,7 +240,7 @@ The other seat is the only checker. Settle each finding:
 | Checker | Result |
 |---|---|
 | confirms with evidence | **confirmed** |
-| refutes with evidence | check the underlying invariant yourself once; if the adjacent code is clean, `declined` as a nit; if refutation or your check surfaces an adjacent bug, log it as a new `L` id and fix it |
+| refutes with evidence | check the involved state's reads and writes yourself once; if the adjacent code is clean, `declined` as a nit; if refutation or your check surfaces an adjacent bug, log it as a new `L` id and fix it |
 | anything else | you judge from the evidence; still unclear: `disputed` |
 
 You may still dispute a confirmed finding, with evidence.
@@ -280,10 +283,11 @@ change since last round.
 raising seat when all four hold: (1) no finding is `disputed`, and the other
 seat already approved the prior round with no fixed, open, disputed, or
 declined/downgraded blocker or should of its own; (2) every fixed blocker or
-should came from that single seat; (3) the fix diff since last round is ≤ 40
-behavior lines and adds no new control-flow branch or new file; and (4) no
-tier 2 / high-risk file was touched. The already-approving seat is skipped
-for that round. Each seat that runs has this scope:
+should came from that single seat; (3) the fix diff since last round touches
+only files already in the diff, adds no new file, and changes ≤ 40 behavior
+lines (excluding comments and blanks) with no new async or state-machine path;
+and (4) no tier 2 / high-risk file was touched. The already-approving seat is
+skipped for that round. Each seat that runs has this scope:
 
 - its own ids that are fixed, open, or disputed;
 - its own blockers and shoulds you declined or downgraded, so it can answer;
