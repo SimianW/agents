@@ -10,9 +10,11 @@ Checks (one failure line each, exit 1 on any):
                and allowed by name; `<placeholder>` paths are skipped, globs must match).
   link         every relative Markdown link resolves (file and, for #anchors, heading).
   import       claude/CLAUDE.md imports `@~/.agents/AGENTS.md`.
-  upstream     README's list of locally edited upstream skills is a subset of .skill-lock.json.
+  upstream     README's list of locally edited upstream skills is a subset of .skill-lock.json,
+               and each listed skill is a folder in skills/.
 
-Text = every tracked *.md file. Skill templates that simianize copies into other repos are
+Text = every tracked *.md file; skills = every tracked skills/<name>/SKILL.md (untracked but not
+ignored files count too, so machine-local skills listed in .git/info/exclude are skipped). Skill templates that simianize copies into other repos are
 payloads: their relative links point into the target repo, so `link` skips them.
 Stdlib only. Usage: bin/check-text [repo-root]  (default: this script's parent's parent).
 """
@@ -41,14 +43,29 @@ def rel(path):
     return os.path.relpath(path, ROOT)
 
 
-def tracked_md():
+def git_files(pathspec, pattern):
+    """Tracked plus untracked-but-not-ignored files; glob fallback outside a git checkout."""
     try:
-        out = subprocess.run(["git", "-C", ROOT, "ls-files", "-co", "--exclude-standard", "*.md"],
+        out = subprocess.run(["git", "-C", ROOT, "ls-files", "-co", "--exclude-standard", pathspec],
                              check=True, capture_output=True, text=True).stdout
-        files = sorted(set(out.split()))
+        return sorted(f for f in set(out.split()) if os.path.isfile(os.path.join(ROOT, f)))  # skip unstaged deletions
     except (OSError, subprocess.CalledProcessError):
-        files = sorted(rel(p) for p in glob.glob(os.path.join(ROOT, "**", "*.md"), recursive=True))
+        return sorted(rel(p) for p in glob.glob(os.path.join(ROOT, pattern), recursive=True))
+
+
+def tracked_md():
+    files = git_files("*.md", os.path.join("**", "*.md"))
     return [f for f in files if os.path.basename(f) not in GITIGNORED_ALLOWED]
+
+
+def skill_folders():
+    """{folder name: has SKILL.md} for every skills/<name>/ holding a tracked file."""
+    out = {}
+    for f in git_files("skills/", os.path.join("skills", "**", "*")):
+        parts = f.split("/")
+        if len(parts) >= 3:
+            out[parts[1]] = out.get(parts[1], False) or (len(parts) == 3 and parts[2] == "SKILL.md")
+    return out
 
 
 def is_payload(path):
@@ -88,15 +105,18 @@ def parse_frontmatter(text):
                 val = val.replace('\\"', '"').replace("\\\\", "\\")
             else:
                 val = val.replace("''", "'")
-        elif val:
-            val = " ".join([val] + [c for c in cont if c])
+        else:
+            val = "" if val.startswith("#") else re.sub(r"\s+#.*$", "", val)
+            val = " ".join(([val] if val else []) + [c for c in cont if c and not c.startswith("#")])
+            if val in ("null", "Null", "NULL", "~"):
+                val = None
         data[key] = val
     return data
 
 
-def check_frontmatter():
-    for skill_md in sorted(glob.glob(os.path.join(ROOT, "skills", "*", "SKILL.md"))):
-        folder = os.path.basename(os.path.dirname(skill_md))
+def check_frontmatter(folders):
+    for folder in sorted(f for f, has in folders.items() if has):
+        skill_md = os.path.join(ROOT, "skills", folder, "SKILL.md")
         where = rel(skill_md)
         with open(skill_md, encoding="utf-8") as fh:
             fm = parse_frontmatter(fh.read())
@@ -105,14 +125,13 @@ def check_frontmatter():
             continue
         if fm.get("name") != folder:
             fail("frontmatter", where, f"name {fm.get('name')!r} does not equal folder {folder!r}")
-        desc = fm.get("description", "")
-        if not desc:
-            fail("frontmatter", where, "description missing or empty")
+        desc = fm.get("description")
+        if not isinstance(desc, str) or not desc.strip():
+            fail("frontmatter", where, "description missing, empty or null")
         elif len(desc.encode("utf-8")) > DESC_MAX:
             fail("frontmatter", where, f"description is {len(desc.encode('utf-8'))} bytes (max {DESC_MAX})")
-    for d in sorted(glob.glob(os.path.join(ROOT, "skills", "*", ""))):
-        if not os.path.isfile(os.path.join(d, "SKILL.md")):
-            fail("frontmatter", rel(d), "skill folder has no SKILL.md")
+    for folder in sorted(f for f, has in folders.items() if not has):
+        fail("frontmatter", f"skills/{folder}", "skill folder has no SKILL.md")
 
 
 # ---------- text scanning helpers ----------
@@ -237,12 +256,12 @@ def check_claude_import():
         fail("import", "claude/CLAUDE.md", "no line `@~/.agents/AGENTS.md`; Claude Code would not load AGENTS.md")
 
 
-def check_upstream_list():
+def check_upstream_list(skills):
     with open(os.path.join(ROOT, ".skill-lock.json"), encoding="utf-8") as fh:
         locked = set(json.load(fh).get("skills", {}))
     with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:
         text = fh.read()
-    m = re.search(r"^## Upstream skills\n(.*?)(?=^## )", text, re.S | re.M)
+    m = re.search(r"^## Upstream skills\n(.*?)(?=^## |\Z)", text, re.S | re.M)
     if not m:
         fail("upstream", "README.md", "no `## Upstream skills` section")
         return
@@ -256,17 +275,20 @@ def check_upstream_list():
     for name in listed:
         if name not in locked:
             fail("upstream", "README.md", f"lists `{name}` as a locally edited upstream skill, but .skill-lock.json has no `{name}`")
+        if name not in skills:
+            fail("upstream", "README.md", f"lists `{name}` as a locally edited upstream skill, but skills/{name}/ does not exist")
 
 
 def main():
-    skills = {os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(ROOT, "skills", "*", "SKILL.md"))}
+    folders = skill_folders()
+    skills = {f for f, has in folders.items() if has}
     files = tracked_md()
-    check_frontmatter()
+    check_frontmatter(folders)
     check_skill_refs(files, skills)
     check_agents_paths(files)
     check_links(files)
     check_claude_import()
-    check_upstream_list()
+    check_upstream_list(skills)
     for e in errors:
         print(e)
     print(f"check-text: {len(files)} files, {len(skills)} skills, {len(errors)} problem(s)", file=sys.stderr)

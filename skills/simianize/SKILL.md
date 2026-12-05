@@ -90,4 +90,4 @@ Done when: `docs/agents/changelog.md` has no `<blank>`, the instructions file ha
 
 ## 7. Ship
 
-Commit the setup on its own branch and ship via `docs/agents/workflow.md` (this PR is the first live run of the gate and size label). Report files written, files untouched, the instructions file's line count before vs. after, and any manual steps left (such as branch protection).
+Commit the setup on its own branch and ship via `docs/agents/workflow.md` (this PR is the first live run of the gate and size label). Report files written, files untouched, the instructions file's line count before vs. after, and any manual steps left (such as branch protection). Remind the user that `/ask-simian` maps which file to edit later.

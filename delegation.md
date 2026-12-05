@@ -15,12 +15,12 @@ Starting subagents and verifying their work.
 Three special cases:
 
 - **Audit with lab or browser runs:** split it—Hunt plans the audit and judges findings, Drive runs the lab or browser steps.
-- **Frontend build:** you own the design.
+- **Frontend build:** you own the design; brief the builder per `mockup-first`'s "Delegating the build".
 - **Security-regression browser check (`Drive`):** verify escaping with benign DOM markers (e.g., confirm `<strong>marker</strong>` renders as plain text rather than an HTML element) instead of "XSS" or "exploit" phrasing so provider safety filters do not block the run.
 
 ## Briefs
 
-- **Routing:** use your native subagent tool when the role's model is your provider's and needs no settings beyond yours; otherwise, in T3 Code, `delegate_task` with the role's `T3 target`.
+- **Routing:** use your native subagent tool only for your provider's model, your settings and your checkout; in T3 Code, another provider's model, user-asked settings, or a separate checkout (`isolation: "worktree"`) goes through `delegate_task` with the role's `T3 target`.
 - **Batch:** launch independent tasks together in one turn.
 - **Self-contained prompt:** the goal, relevant paths and facts, and a done-check: a concrete command with its expected output, or an artifact to produce. If you cannot write one, the block is unscoped—split it or settle the open question first.
 - **Failed or timed-out non-review delegate:** in T3 Code, first resume the child via `t3_thread_send` to its `childThreadId`. If that fails, or outside T3, inspect `git status` and `git diff` in a shared checkout, then either revert partial edits or launch a fresh delegate with a `Resume note`.

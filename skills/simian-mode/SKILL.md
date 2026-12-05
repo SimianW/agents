@@ -22,7 +22,7 @@ Confirm activation in one line (noting whether `docs/agents/workflow.md` was loa
 
 - lab and browser runs;
 - reading across many files;
-- a round of review fixes (merge conflicts, tests, harness runs), counted together with its verification. Small findings you still fix yourself.
+- fixing review findings (merge conflicts, tests, harness runs). Count the whole round of fixes and verification together—this overrides T3's "fix small review findings yourself".
 
 **Do it yourself** when:
 
@@ -32,4 +32,5 @@ Confirm activation in one line (noting whether `docs/agents/workflow.md` was loa
 
 ## 3. Ship
 
+- **Split refactors:** if a task mixes a structural refactor with behavior changes, or will pass `size/L`, ship the behavior-preserving refactor as its own PR first and stack the fix on it.
 - **One thread per task:** once a PR merges or a task ships, suggest starting the next task in a new thread and carrying context over through the PR and its run report.

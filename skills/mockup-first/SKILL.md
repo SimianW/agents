@@ -36,4 +36,4 @@ The brief leaves the builder no visual choices:
 
 ## Verify against the mockup
 
-Compare the real UI with each panel in scope at the same state, theme and width. Done when every difference is fixed or listed under Deviations with its reason. Check a delegate's screenshots yourself and send each mismatch back as a new task with the exact correction.
+Whether you or a delegate built it, take a screenshot of the real UI for every panel in scope and compare it with the panel at the same state, theme and width. Done when every difference is fixed or listed under Deviations with its reason. Check a delegate's screenshots yourself and send each mismatch back as a new task with the exact correction.

@@ -36,5 +36,6 @@ Call `t3_thread_update` (`action: "regenerate_title"`) only when the topic clear
 
 ## Pointers
 
-- **Steering files (`~/.agents`):** before editing `~/.agents` or running the `skills` CLI, read `~/.agents/README.md`. Commit and push every edit to `~/.agents` in the same task.
+- **Steering files (`~/.agents`):** before editing `~/.agents` or running the `skills` CLI, read `~/.agents/README.md`. Commit and push every edit to `~/.agents` in the same task (`machine.md` is git-ignored and stays local).
 - **Delegation:** before starting a subagent for a named role (`Build`, `Build-light`, `Hunt`, `Drive`, `Chore`), read `~/.agents/delegation.md`.
+- **Reviews:** if you skip `review-loop` on a change near its default triggers, say so in one line.

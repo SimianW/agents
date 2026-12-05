@@ -104,8 +104,9 @@ step 7.
 
 Do not push during the loop. Push after agreement only if the user asked
 to push, ship, or update the PR. If you push to a PR, add the Verdict,
-Reviewers, and folded ledger in `review-loop`'s step 7 shape (commit the
-approved diff first so it has a `<sha>` and a diff hash), with Reviewers as
+Reviewers, and folded ledger in `review-loop`'s step 7 shape, but with the
+plain Verdict `` approved at `<sha>` `` | `` overridden by <user> at `<sha>` ``
+(no diff hash; `<sha>` holds the approved diff), with Reviewers as
 `<model> ×<N> → <final model> ×<M>` (drop `→ <final model> ×<M>` when the
 whole loop ran on one model) and `R`/`F` ids in the ledger. Report to the
 user in `review-loop`'s report shape with `<N> rounds <model>, <M> <final
