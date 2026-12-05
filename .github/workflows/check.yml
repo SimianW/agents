@@ -1,0 +1,18 @@
+# Runs bin/check-text, the script check of the steering text (skill frontmatter, skill names,
+# ~/.agents paths and links, the Claude import, the README upstream list), on PRs and on main.
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check-text:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: bin/check-text

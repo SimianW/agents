@@ -1,6 +1,6 @@
 # Delegation
 
-Shared reference for starting subagents and verifying their work. Read when activating `/simian-mode` or when any skill or repo names a delegation role.
+Starting subagents and verifying their work.
 
 ## Roles
 
@@ -15,16 +15,15 @@ Shared reference for starting subagents and verifying their work. Read when acti
 Three special cases:
 
 - **Audit with lab or browser runs:** split it—Hunt plans the audit and judges findings, Drive runs the lab or browser steps.
-- **Frontend build:** you own the design; brief the builder per the `mockup-first` skill.
+- **Frontend build:** you own the design.
 - **Security-regression browser check (`Drive`):** verify escaping with benign DOM markers (e.g., confirm `<strong>marker</strong>` renders as plain text rather than an HTML element) instead of "XSS" or "exploit" phrasing so provider safety filters do not block the run.
 
 ## Briefs
 
-- **Routing:** in T3 Code, launch via `delegate_task` with the matching `T3 target` JSON above; outside T3, use your harness's native subagent tool when the named model is available.
+- **Routing:** use your native subagent tool when the role's model is your provider's and needs no settings beyond yours; otherwise, in T3 Code, `delegate_task` with the role's `T3 target`.
 - **Batch:** launch independent tasks together in one turn.
-- **Self-contained prompt:** state the goal, relevant paths and facts, and the done-check.
-- **Done-check:** write a concrete command with its expected output, or an artifact to produce. If you cannot write one, the block is unscoped—split it or settle the open question first.
-- **Failed or timed-out non-review delegate:** in T3 Code, first resume the child via `t3_thread_send` to its `childThreadId` so it continues with its existing context. Only if continuing fails or outside T3, inspect `git status` and `git diff` in a shared checkout, then either revert partial edits or launch a fresh delegate with a `Resume note`. (`review-loop` reviews always start fresh via `delegate_task`.)
+- **Self-contained prompt:** the goal, relevant paths and facts, and a done-check: a concrete command with its expected output, or an artifact to produce. If you cannot write one, the block is unscoped—split it or settle the open question first.
+- **Failed or timed-out non-review delegate:** in T3 Code, first resume the child via `t3_thread_send` to its `childThreadId`. If that fails, or outside T3, inspect `git status` and `git diff` in a shared checkout, then either revert partial edits or launch a fresh delegate with a `Resume note`.
 - **Ending:** close every brief with the block below (`review-loop` briefs use that skill's reply format instead):
 
 ```text
@@ -33,8 +32,8 @@ Do this work yourself; delegate further only if this prompt says so. Complete th
 
 ## Verify
 
-Verify every delegate result before reporting it to the user:
+Before reporting a delegate's result to the user:
 
-- **Scope:** confirm changes stay inside the brief's scope.
-- **Done-check:** run the done-check yourself rather than trusting a reported pass.
+- **Scope:** changes stay inside the brief's scope.
+- **Done-check:** run it yourself; don't trust a reported pass.
 - **Claims:** re-derive any claim you will repeat to the user.

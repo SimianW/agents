@@ -11,6 +11,7 @@ Global steering for Claude Code, Codex and Antigravity, shared by every machine.
 | `.skill-lock.json` | the [skills CLI](https://github.com/vercel-labs/skills): where each upstream skill came from |
 | `bin/sync`, `systemd/`, `launchd/` | the timer (Linux) or launchd agent (macOS) that pulls this repo every 10 minutes |
 | `bin/session-check` | the SessionStart hook of Claude Code and Codex |
+| `bin/check-text`, `.github/workflows/check.yml` | CI on every PR and push to `main`: skill frontmatter, skill names, `~/.agents` paths and relative links, the Claude import, and the upstream-edit list below; run `bin/check-text` before you push |
 | `machine.md` | not tracked; facts and rules for this machine only (access, local page address, tools and paths), imported by `AGENTS.md` ("This machine") |
 | `machine.example.md` | the headings a `machine.md` starts from |
 

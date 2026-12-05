@@ -1,7 +1,5 @@
 # Auditing existing checks
 
-Disclosed reference for `simianize` when a repo already has its own review-tier script, PR-body check, or file-length check.
-
 ## Existing review-tier script (Step 2)
 
 A repo with `scripts/review-tier.py` (or `scripts/check-pr-body.py` supporting `tier`) keeps its tier classifier. Note the tier command for Step 5 (`python3 scripts/review-tier.py [base]`, say), then check two things separately:
@@ -19,9 +17,6 @@ Show the user any gate file that falls short and offer to make it tier 2 with a 
 
 ## Existing file-length check (Step 3)
 
-A repo that already enforces file length (e.g., ESLint `max-lines`) keeps its own check and skips installing `file-length.py` and `file-length.yml`, **provided** it also compares caps against the PR's base:
-
-- A PR that adds or raises a cap must fail unless its body contains a `- **Cap raised:**` item for that path (exact format in the `pr` skill).
-- A check that only inspects the working tree lets raised caps pass silently.
+A repo that already enforces file length (e.g., ESLint `max-lines`) keeps its own check and skips installing `file-length.py` and `file-length.yml`, **provided** it compares caps against the PR's base: a PR that adds or raises a cap fails unless its body has a `- **Cap raised:**` item for that path (format in the `pr` skill).
 
 If the repo's check lacks base-cap comparison, add it to the repo's own tooling (the PR-body check is a natural home since CI already passes it the PR body and base), with tests.

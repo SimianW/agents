@@ -4,7 +4,7 @@
 
 Use whichever Computer Use/browser tool is available. Screenshot-only tools require visible clicks, scrolling and reading; follow any applicable restrictions on DOM or JavaScript access. Do not replace the user's authenticated UI workflow with credential extraction or private endpoint requests.
 
-In T3 Code, previously available tools were `preview_status`, `preview_open`, `preview_snapshot`, `preview_click`, `preview_evaluate` and `preview_wait_for`, exposed under `mcp__t3_code__`. Discover their current names and argument schemas rather than assuming availability. Target the same tab ID throughout. A real WaterlooWorks URL is used directly; development-server Magic Links are irrelevant here.
+In T3 Code these are the `preview_*` tools (`preview_open`, `preview_snapshot`, `preview_act`, `preview_evaluate`, `preview_wait_for`); load their schemas before calling them. Target the same tab ID throughout. A real WaterlooWorks URL is used directly; development-server Magic Links are irrelevant here.
 
 Tool results may have `structuredContent.value`; some expose JSON through `content[].text`. Check `isError` and unpack the actual result. Avoid printing entire accessibility trees or full batches to the conversation.
 
@@ -17,48 +17,22 @@ Search URL: `https://waterlooworks.uwaterloo.ca/myAccount/co-op/full/jobs.htm`.
 - Open details through the row's title link, e.g. `tr:has(#resultRow_489022) td a`, with the **current observed** ID substituted.
 - A loaded detail was a visible `[role="dialog"]` containing the ID, `JOB POSTING INFORMATION` and `APPLICATION INFORMATION`.
 - Capture `innerText` and each `a[href]` as `{text, href}`. Retain actual destination URLs, not invented deep links. Raw text retains salary, location, duration, requirements and application instructions.
-- `PRE-SCREENING` in the tab strip means a pre-screen tab exists; it does not mean questions were opened or answered.
 - Close only the active detail modal, using its close button. Avoid global close selectors that might close the tab or search.
 - Pagination links had `aria-label="Go to first page"` and `aria-label="Go to next page"`. Verify the next control is enabled and wait for a different first row ID before capturing another page.
-- Applied status was identifiable from a row action labelled `Cancel Application`. Record `false` only if the UI clearly offers Apply instead; use `null` when status is ambiguous. Never click these actions while collecting.
+- Applied status was identifiable from a row action labelled `Cancel Application`. Record `false` only if the UI clearly offers Apply instead; use `null` when status is ambiguous.
 
-If DOM evaluation is allowed, a MutationObserver or the tool's condition wait can wait for the correct ID and both complete section headings. Check immediately before attaching an observer and again after attaching it to avoid a missed update. Disconnect observers on success or timeout. Hidden/stale dialogs must not satisfy the condition. Do not launch unawaited background loops: they can stall when a tool call ends.
+If DOM evaluation is allowed, wait for the loaded detail above with a MutationObserver or the tool's condition wait. Check immediately before attaching an observer and again after attaching it to avoid a missed update. Disconnect observers on success or timeout. Hidden/stale dialogs must not satisfy the condition. Do not launch unawaited background loops: they can stall when a tool call ends.
 
 Start with one posting and verify its saved fields against the UI. Then use bounded batches, for example 20–30 details if the observed loading speed stays within the tool timeout. If a call times out, inspect which IDs actually completed before resuming. Never run concurrent browser mutations on the same tab.
 
-## Capture bundle and output schema
+## Capture bundle
 
-Keep list values as displayed strings, including zero counts. Use string IDs. Strip decorative icons such as `check_circle` from the title only. Do not replace an unknown count with zero. Capture timestamps as ISO 8601 with timezone offsets or `Z`.
+The bundle's schema is what `scripts/export_snapshot.py` validates (`ROW_KEYS` and `export()`); read it before you write the first bundle. Beyond it:
 
-Bundle for `scripts/export_snapshot.py`:
-
-```json
-{
-  "expected": 1,
-  "startedAt": "2026-09-16T17:27:56Z",
-  "completedAt": "2026-09-16T17:32:55Z",
-  "sourceUrl": "https://waterlooworks.uwaterloo.ca/myAccount/co-op/full/jobs.htm",
-  "filters": ["My Program: Yes"],
-  "timezone": "America/Toronto",
-  "rows": [],
-  "details": []
-}
-```
-
-The empty arrays above are placeholders; a complete bundle requires `expected` rows and details. Each row contains:
-
-`id, title, company, division, openings, city, level, apps, deadline, applied`
-
-Prefer adding `rowCapturedAt` when a list page is read. Each detail copies its corresponding row fields and adds:
-
-- `detail`: complete rendered detail text.
-- `links`: array of `{text, href}` objects.
-- `pre`: boolean, or `null` if tab presence could not be established.
-- `capturedAt`: detail capture timestamp.
-
-`applied` is boolean or `null`, describing WaterlooWorks status only. It does not confirm external ATS submission. `city` may be blank when the employer uses a separate multi-location field; preserve that field in `detail`.
-
-`expected` is the final reconciled scope count. If it changes, retain `initialExpected` and a `reconciliation` explanation; do not merely shrink the count to the successful records.
+- Keep list values as displayed strings, including zero counts; never replace an unknown count with zero. Strip decorative icons such as `check_circle` from the title only.
+- Timestamps are ISO 8601 with an offset or `Z`; add `rowCapturedAt` when a list page is read.
+- `applied` describes WaterlooWorks status only, not an external ATS submission. `city` may be blank when the employer uses a separate multi-location field; that field stays in `detail`.
+- `expected` is the final reconciled count; when it changes, keep `initialExpected` and explain in `reconciliation`.
 
 ## Transfer when browser output is capped
 

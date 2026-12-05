@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Second opinion
 
-Review an engineering approach the way a consulting physician gives a second opinion: question the diagnosis first, then evaluate the treatment. Hold the user's approach and your own to the same standard of evidence. Deliver an assessment: what the real problem is, under which conditions each candidate holds, how each scores, and which one you recommend.
+Review an engineering approach the way a consulting physician gives a second opinion: question the diagnosis first, then evaluate the treatment. Hold the user's approach and your own to the same standard of evidence.
 
 ## Confidence labels
 
@@ -50,7 +50,7 @@ Write each issue as a causal chain the user can retell:
 - **Where**: the specific decision or code location.
 - **Trigger**: a concrete request sequence, failure process, or data example.
 - **Consequence**: the effect on X.
-- **Evidence**: local facts and external sources, labelled.
+- **Evidence**: local facts and external sources.
 - **Fix**: the minimal workable change, its cost, and how to verify it.
 
 For example: two requests both read a remaining quantity of 1 outside a transaction, each decrements, and the quantity goes negative; then say whether the applicable database mechanism eliminates that ordering.
@@ -63,17 +63,13 @@ Compare all candidates under one set of constraints. Pick the dimensions that di
 
 Give one recommendation: what to adopt now, which changes come first, and which changed conditions should trigger a re-evaluation. When uncertainty could flip the ranking, propose a small experiment, failure test, or measurement that separates the candidates.
 
-Done when every candidate has scores with evidence, and there is one recommendation with its re-evaluation conditions.
-
 ## Output
 
 Lead with the verdict (what X is, which candidate wins), then:
 
 - XY finding: expand only when it is an XY problem.
 - Case table with columns: project | problem solved | mechanism | constraints, benefits, published costs | source (date, version, or code location) | similarities, differences, and what to borrow.
-- Issue list in the step-4 structure.
-- Score table: candidates × dimensions, plus overall.
-- Recommendation.
+- The issues, scores, and recommendation from steps 4–5.
 
 Keep evidence next to the claim it supports. Explain the technical mechanism behind the verdict so the user can retell why the recommendation holds.
 

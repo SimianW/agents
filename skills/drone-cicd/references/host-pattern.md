@@ -15,14 +15,12 @@ A Drone workspace path belongs to the step container and may not exist on the Do
 
 On this Linux host, the test image can run with `--network host`, the host Docker socket and `TESTCONTAINERS_HOST_OVERRIDE=127.0.0.1`. This lets the test process reach random host ports published by Testcontainers. Do not copy that override into bridge-network or remote-daemon configurations; inspect reachability and select the actual host address there.
 
-Dispose of test containers and application processes even on failures. Keep test identities in a test-only entry point, outside production build output.
+Dispose of test containers and application processes even on failures.
 
 ## Pitfalls in the older examples
 
-- `latest` makes the deployed revision ambiguous. Use the tested commit SHA.
-- `checkout ... || true` hides source mismatches. Build Drone's checkout or fail the synchronization.
 - `${VAR}` in YAML is subject to Drone substitution before shell execution. Separate scripts avoid two competing substitution layers.
-- Host volume access requires a Trusted repository. A socket grants Docker host control even if the step has no registry secrets.
+- A Docker socket grants Docker host control even if the step has no registry secrets.
 - A frontend public key is embedded by Vite during build. Setting it only in the runtime container does not update the browser bundle.
 - `docker compose up -d` does not prove the application is ready. Use health checks and `--wait`.
 
