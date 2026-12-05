@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Ask Simian
 
-Find the file that holds the rule, then read it before you answer. Answer with the file to edit, the section in it, and the **scope** the edit will have. For which skill or flow fits a situation, send the user to `/ask-matt`.
+Find the file that holds the rule, then read it before you answer. Answer with the file to edit, the section in it, and the **scope** the edit will have.
 
 ## Scope
 
