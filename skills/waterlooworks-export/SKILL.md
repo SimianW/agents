@@ -26,8 +26,6 @@ For “same as before,” use **My Program: Yes** unless the user specified anot
 
 Record the URL, visible filters, current result count, and start time. Tell the user which search and how many jobs will be captured. Read all pages, starting from the first; do not assume the previous count of 721 or 719 still applies.
 
-Completion: the intended search scope and its displayed count are recorded.
-
 ## 3. Capture each posting
 
 Use [browser capture reference](references/browser-capture.md) for the observed table/modal selectors, batching, schema and transfer procedure. Treat those selectors as examples to verify, not a stable API.
@@ -46,20 +44,8 @@ Completion: every intended ID has a fresh, complete detail, with no unresolved f
 
 Default destination: `research/` under the user's current project. Use the capture date in `America/Toronto`, unless a different timezone/destination was requested. Preserve earlier captures; use a timestamp suffix for another capture on the same date.
 
-Write a capture bundle following the reference, then run:
-
-```bash
-python3 <skill-directory>/scripts/export_snapshot.py <capture.json> \
-  --output-dir <project>/research --stem waterlooworks-YYYY-MM-DD \
-  --previous <optional-previous-source.json>
-```
-
-Omit `--previous` when no comparison is needed. The exporter validates unique IDs, row/detail correspondence and required fields before producing:
-
-- `*-source.json`: complete posting records, including raw detail text and links.
-- `*-rows.json`: lightweight list-page records.
-- `*-metadata.json`: scope, timestamps, coverage and optional ID/count comparison.
+Write the capture bundle per the reference, then run `python3 <skill-directory>/scripts/export_snapshot.py` on it (`--help` for its arguments; `--stem waterlooworks-YYYY-MM-DD`).
 
 For incomplete captures, keep a clearly named `*.partial.json` checkpoint and report the gap; do not run the complete-snapshot exporter or label partial results complete.
 
-Completion: files parse as JSON, each intended job appears exactly once, required sections are present, and counts match the reconciled scope. In the final reply, link the source file, report captured/expected counts and any limitations, and briefly distinguish the other two files if supplied. Treat missing IDs in a comparison as “not in the current results,” not necessarily deleted jobs.
+Completion: the exporter succeeds and counts match the reconciled scope. In the final reply, link the source file, report captured/expected counts and any limitations, and briefly distinguish the other two files if supplied.

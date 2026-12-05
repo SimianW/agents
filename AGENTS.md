@@ -1,6 +1,6 @@
 ## This machine
 
-Read `~/.agents/machine.md` before your first action if it is not already in context; where it is more specific, let it override this file. When a rule needs a missing machine value or the user gives a lasting machine fact, confirm and save it there under a heading from `~/.agents/machine.example.md`. Save where a secret lives, never its value.
+Read `~/.agents/machine.md` before your first action if it is not in context; where more specific, it overrides this file. When a rule needs a missing machine value or the user gives a lasting machine fact, confirm and save it there under a heading from `~/.agents/machine.example.md`. Save where a secret lives, never its value.
 
 @~/.agents/machine.md
 
@@ -37,6 +37,5 @@ Call `t3_thread_update` (`action: "regenerate_title"`) only when the topic clear
 ## Pointers
 
 - **Steering files (`~/.agents`):** before editing `~/.agents` or running the `skills` CLI, read `~/.agents/README.md`. Commit and push every edit to `~/.agents` in the same task (`machine.md` is git-ignored and stays local).
-- **Delegation:** before starting a subagent for a named role (`Build`, `Build-light`, `Hunt`, `Drive`, `Chore`), read `~/.agents/delegation.md` for its model, `T3 target`, brief format, and `Verify` checklist.
-- **Reviews:** unless the repo sets its own review rule, consult `review-loop` ("Default triggers": sensitive areas, data, infra, public interfaces, or large behavior changes) before pushing or merging; note in one line if skipped near a trigger.
-- **Frontend:** before any visible UI change, run `mockup-first` and wait for user approval.
+- **Delegation:** before starting a subagent for a named role (`Build`, `Build-light`, `Hunt`, `Drive`, `Chore`), read `~/.agents/delegation.md`.
+- **Reviews:** if you skip `review-loop` on a change near its default triggers, say so in one line.

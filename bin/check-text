@@ -1,0 +1,299 @@
+#!/usr/bin/env python3
+"""Checks the steering text in this repo for claims a script can verify; CI runs it on every PR.
+
+Checks (one failure line each, exit 1 on any):
+  frontmatter  every skills/<name>/SKILL.md has `name` equal to <name> and a `description`
+               of at most 1,024 bytes.
+  skill-ref    every skill the text names in backticks as a skill (`/x`, "the `x` skill",
+               "run `x`", ...) is a folder in skills/.
+  path         every `~/.agents/...` path resolves inside the repo (machine.md is git-ignored
+               and allowed by name; `<placeholder>` paths are skipped, globs must match).
+  link         every relative Markdown link resolves (file and, for #anchors, heading).
+  import       claude/CLAUDE.md imports `@~/.agents/AGENTS.md`.
+  upstream     README's list of locally edited upstream skills is a subset of .skill-lock.json,
+               and each listed skill is a folder in skills/.
+
+Text = every tracked *.md file; skills = every tracked skills/<name>/SKILL.md (untracked but not
+ignored files count too, so machine-local skills listed in .git/info/exclude are skipped). Skill templates that simianize copies into other repos are
+payloads: their relative links point into the target repo, so `link` skips them.
+Stdlib only. Usage: bin/check-text [repo-root]  (default: this script's parent's parent).
+"""
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), ".."))
+GITIGNORED_ALLOWED = {"machine.md"}
+# simianize templates copied into other repos: relative links resolve there, not here.
+PAYLOAD_GLOBS = ["skills/simianize/*.md"]
+PAYLOAD_KEEP = {"skills/simianize/SKILL.md", "skills/simianize/AUDIT-EXISTING.md"}
+DESC_MAX = 1024
+
+errors = []
+
+
+def fail(kind, where, msg):
+    errors.append(f"{kind}: {where}: {msg}")
+
+
+def rel(path):
+    return os.path.relpath(path, ROOT)
+
+
+def git_files(pathspec, pattern):
+    """Tracked plus untracked-but-not-ignored files; glob fallback outside a git checkout."""
+    try:
+        out = subprocess.run(["git", "-C", ROOT, "ls-files", "-co", "--exclude-standard", pathspec],
+                             check=True, capture_output=True, text=True).stdout
+        return sorted(f for f in set(out.split()) if os.path.isfile(os.path.join(ROOT, f)))  # skip unstaged deletions
+    except (OSError, subprocess.CalledProcessError):
+        return sorted(rel(p) for p in glob.glob(os.path.join(ROOT, pattern), recursive=True))
+
+
+def tracked_md():
+    files = git_files("*.md", os.path.join("**", "*.md"))
+    return [f for f in files if os.path.basename(f) not in GITIGNORED_ALLOWED]
+
+
+def skill_folders():
+    """{folder name: has SKILL.md} for every skills/<name>/ holding a tracked file."""
+    out = {}
+    for f in git_files("skills/", os.path.join("skills", "**", "*")):
+        parts = f.split("/")
+        if len(parts) >= 3:
+            out[parts[1]] = out.get(parts[1], False) or (len(parts) == 3 and parts[2] == "SKILL.md")
+    return out
+
+
+def is_payload(path):
+    return path not in PAYLOAD_KEEP and any(glob.fnmatch.fnmatch(path, g) for g in PAYLOAD_GLOBS)
+
+
+# ---------- frontmatter ----------
+
+def parse_frontmatter(text):
+    """Top-level `key: value` pairs of a YAML frontmatter block; handles quotes and > | blocks."""
+    lines = text.split("\n")
+    if not lines or lines[0].strip() != "---":
+        return None
+    try:
+        end = next(i for i in range(1, len(lines)) if lines[i].strip() == "---")
+    except StopIteration:
+        return None
+    body, data, i = lines[1:end], {}, 0
+    while i < len(body):
+        m = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", body[i])
+        i += 1
+        if not m:
+            continue
+        key, val = m.group(1), m.group(2).rstrip()
+        cont = []
+        while i < len(body) and (body[i].startswith((" ", "\t")) or body[i].strip() == ""):
+            cont.append(body[i].strip())
+            i += 1
+        if val[:1] in (">", "|"):
+            joiner = " " if val[0] == ">" else "\n"
+            val = joiner.join(c for c in cont if c)
+        elif val[:1] in ('"', "'"):
+            q = val[0]
+            val = " ".join([val] + [c for c in cont if c])
+            val = val[1:val.rindex(q)] if val.rindex(q) > 0 else val[1:]
+            if q == '"':
+                val = val.replace('\\"', '"').replace("\\\\", "\\")
+            else:
+                val = val.replace("''", "'")
+        else:
+            val = "" if val.startswith("#") else re.sub(r"\s+#.*$", "", val)
+            val = " ".join(([val] if val else []) + [c for c in cont if c and not c.startswith("#")])
+            if val in ("null", "Null", "NULL", "~"):
+                val = None
+        data[key] = val
+    return data
+
+
+def check_frontmatter(folders):
+    for folder in sorted(f for f, has in folders.items() if has):
+        skill_md = os.path.join(ROOT, "skills", folder, "SKILL.md")
+        where = rel(skill_md)
+        with open(skill_md, encoding="utf-8") as fh:
+            fm = parse_frontmatter(fh.read())
+        if fm is None:
+            fail("frontmatter", where, "no YAML frontmatter block")
+            continue
+        if fm.get("name") != folder:
+            fail("frontmatter", where, f"name {fm.get('name')!r} does not equal folder {folder!r}")
+        desc = fm.get("description")
+        if not isinstance(desc, str) or not desc.strip():
+            fail("frontmatter", where, "description missing, empty or null")
+        elif len(desc.encode("utf-8")) > DESC_MAX:
+            fail("frontmatter", where, f"description is {len(desc.encode('utf-8'))} bytes (max {DESC_MAX})")
+    for folder in sorted(f for f, has in folders.items() if not has):
+        fail("frontmatter", f"skills/{folder}", "skill folder has no SKILL.md")
+
+
+# ---------- text scanning helpers ----------
+
+FENCE = re.compile(r"^\s*(```|~~~)")
+
+
+def prose_lines(text):
+    """Yield (lineno, line) outside fenced code blocks."""
+    fenced = False
+    for n, line in enumerate(text.split("\n"), 1):
+        if FENCE.match(line):
+            fenced = not fenced
+            continue
+        if not fenced:
+            yield n, line
+
+
+def all_lines(text):
+    return enumerate(text.split("\n"), 1)
+
+
+NAME = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*"
+# A backticked name counts as a skill reference when its context says so.
+SLASH = re.compile(r"`/(" + NAME + r")`(?!\s+(?:route|URLs?|path|director(?:y|ies)|folder)\b)")
+NAMED = [
+    re.compile(r"`(" + NAME + r")`\s+skills?\b", re.I),           # the `x` skill
+    re.compile(r"\bskills?\s+`(" + NAME + r")`", re.I),           # skill `x`
+]
+# "run `x`" / "consult `x`": only hyphenated names, so `run `shellcheck`` stays a tool.
+VERB = re.compile(r"\b(?:run|runs|consult|invoke|load|loads|activate)\s+(?:the\s+)?`(" + NAME + r"-" + NAME + r")`")
+# Slash forms that are harness commands or paths, not skills.
+NOT_SKILLS = {"hooks", "help", "clear", "config", "fast", "model", "compact", "skills", "tmp"}
+
+
+def check_skill_refs(files, skills):
+    for path in files:
+        with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
+            text = fh.read()
+        for n, line in all_lines(text):
+            for pat in [SLASH, VERB] + NAMED:
+                for m in pat.finditer(line):
+                    name = m.group(1)
+                    if name in NOT_SKILLS or name in skills:
+                        continue
+                    fail("skill-ref", f"{path}:{n}", f"names skill `{name}`, but skills/{name}/ does not exist")
+
+
+AGENTS_PATH = re.compile(r"~/\.agents((?:/[A-Za-z0-9_.*<>{}-]+)*/?)")
+
+
+def check_agents_paths(files):
+    for path in files:
+        with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
+            text = fh.read()
+        for n, line in all_lines(text):
+            for m in AGENTS_PATH.finditer(line):
+                sub = m.group(1).rstrip(".").strip("/")
+                if not sub or "<" in sub or "{" in sub:
+                    continue
+                if sub.split("/")[0] in GITIGNORED_ALLOWED and "/" not in sub:
+                    continue
+                if sub.startswith(".git/"):  # local git metadata, not tracked content
+                    continue
+                target = os.path.join(ROOT, sub)
+                if "*" in sub:
+                    if not glob.glob(target):
+                        fail("path", f"{path}:{n}", f"`~/.agents/{sub}` matches nothing in the repo")
+                elif not os.path.exists(target):
+                    fail("path", f"{path}:{n}", f"`~/.agents/{sub}` does not exist in the repo")
+
+
+LINK = re.compile(r"(?<!!)\[[^\]\n]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+INLINE_CODE = re.compile(r"``.*?``|`[^`]*`")
+
+
+def slug(heading):
+    h = heading.strip().lower()
+    h = re.sub(r"[^\w\- ]", "", h)
+    return h.replace(" ", "-")
+
+
+def anchors(md_path):
+    with open(md_path, encoding="utf-8") as fh:
+        text = fh.read()
+    out = set()
+    for _, line in prose_lines(text):
+        m = re.match(r"^#{1,6}\s+(.*?)\s*#*\s*$", line)
+        if m:
+            out.add(slug(INLINE_CODE.sub(lambda x: x.group(0)[1:-1], m.group(1))))
+    return out
+
+
+def check_links(files):
+    for path in files:
+        if is_payload(path):
+            continue
+        full = os.path.join(ROOT, path)
+        with open(full, encoding="utf-8") as fh:
+            text = fh.read()
+        for n, line in prose_lines(text):
+            for m in LINK.finditer(INLINE_CODE.sub("", line)):
+                url = m.group(1)
+                if re.match(r"^[a-z][a-z0-9+.-]*:", url, re.I) or url.startswith(("/", "<")):
+                    continue
+                target, _, anchor = url.partition("#")
+                dest = os.path.normpath(os.path.join(os.path.dirname(full), target)) if target else full
+                if not os.path.exists(dest):
+                    fail("link", f"{path}:{n}", f"link `{url}` points to a missing file")
+                elif anchor and dest.endswith(".md") and slug(anchor) not in anchors(dest):
+                    fail("link", f"{path}:{n}", f"link `{url}`: no heading #{anchor} in {rel(dest)}")
+
+
+def check_claude_import():
+    p = os.path.join(ROOT, "claude", "CLAUDE.md")
+    if not os.path.isfile(p):
+        fail("import", "claude/CLAUDE.md", "file missing")
+        return
+    with open(p, encoding="utf-8") as fh:
+        lines = [l.strip() for l in fh]
+    if "@~/.agents/AGENTS.md" not in lines:
+        fail("import", "claude/CLAUDE.md", "no line `@~/.agents/AGENTS.md`; Claude Code would not load AGENTS.md")
+
+
+def check_upstream_list(skills):
+    with open(os.path.join(ROOT, ".skill-lock.json"), encoding="utf-8") as fh:
+        locked = set(json.load(fh).get("skills", {}))
+    with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:
+        text = fh.read()
+    m = re.search(r"^## Upstream skills\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+    if not m:
+        fail("upstream", "README.md", "no `## Upstream skills` section")
+        return
+    listed = []
+    for n, line in enumerate(m.group(1).split("\n")):
+        if line.startswith("- "):
+            head = line.split("(upstream", 1)[0].split(":", 1)[0]
+            listed += re.findall(r"`([a-z0-9-]+)`", head)
+    if not listed:
+        fail("upstream", "README.md", "no locally edited upstream skills listed under `## Upstream skills`")
+    for name in listed:
+        if name not in locked:
+            fail("upstream", "README.md", f"lists `{name}` as a locally edited upstream skill, but .skill-lock.json has no `{name}`")
+        if name not in skills:
+            fail("upstream", "README.md", f"lists `{name}` as a locally edited upstream skill, but skills/{name}/ does not exist")
+
+
+def main():
+    folders = skill_folders()
+    skills = {f for f, has in folders.items() if has}
+    files = tracked_md()
+    check_frontmatter(folders)
+    check_skill_refs(files, skills)
+    check_agents_paths(files)
+    check_links(files)
+    check_claude_import()
+    check_upstream_list(skills)
+    for e in errors:
+        print(e)
+    print(f"check-text: {len(files)} files, {len(skills)} skills, {len(errors)} problem(s)", file=sys.stderr)
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

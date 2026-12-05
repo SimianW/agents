@@ -27,7 +27,7 @@ Continue independent implementation while unknown values are clarified. Credenti
 
 Use Drone's checkout as the build source. Tag releases by commit SHA and deploy that exact tag. A persistent host checkout is unnecessary when Compose deploys images; if a workflow needs one, a failed checkout must fail the release.
 
-Keep multi-line shell logic in checked-in scripts with `set -eu`. Drone preprocesses `${...}` inside YAML, but not separate script files. Use `$${...}` for shell variables that must remain in YAML. Send registry passwords through stdin and put Docker login configuration in a temporary directory removed on exit.
+Keep multi-line shell logic in checked-in scripts with `set -eu`; use `$${...}` for shell variables that must remain in YAML. Send registry passwords through stdin and put Docker login configuration in a temporary directory removed on exit.
 
 Run checks before publication and deployment. With host socket access, limit execution to trusted repository code; enabling PR secrets does not make untrusted code safe. Validate host-volume pipelines with `drone lint --trusted`. Serializing the deployment pipeline prevents overlapping migrations; runner capacity alone is not a per-project release lock.
 
@@ -40,5 +40,3 @@ Use existing database services through their reachable network, with separate pr
 Validate YAML, shell syntax and Compose interpolation without printing secrets. Build the actual container targets and run database tests under the intended Docker topology. Check that runtime images exclude test authentication code and that `.dockerignore` excludes `.env`, dependencies and build artifacts. Prefer targeted temporary environments over running a production deployment to test configuration.
 
 Record files changed, checks actually executed, branch/event behavior, required secret names, host preparation, and remaining activation steps. Distinguish generated configuration, locally exercised containers and an observed successful Drone deployment. Do not report one as another.
-
-When installing this skill for Codex, maintain the source directory in `.cc-switch/skills` and use a directory symlink in `.codex/skills`; preserve an existing conflicting entry and resolve it explicitly instead of overwriting it.

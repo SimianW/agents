@@ -1,36 +1,32 @@
 ---
 name: review-loop
-description: Use before pushing or merging a change that meets the repo's review rule or default triggers (sensitive areas, data, infra, public interfaces, >300 LOC), or when the user says "review loop".
+description: Use before pushing or merging a change meeting the repo's review rule or default triggers (sensitive areas, data, infra, public interfaces, >300 LOC), or on "review loop".
 ---
 
 # review-loop
 
-A **panel** of two models from two families reviews the diff **blind**
-and in parallel. You, the lead, merge their findings into one **ledger**,
-**cross-check** unconfirmed or contested solo findings with the other seat,
-fix what holds up in one batch, and re-check narrowly. Evidence settles
-findings, not votes or confidence.
+A **panel** of two models from two families reviews the diff **blind**.
+Evidence settles findings, not votes or confidence.
 
 Make the smallest changes that settle confirmed findings. Watch for scope
 creep, and push back with evidence.
 
 ## Panel
 
-| Seat | Model, effort | Id prefix | T3 `target` |
+| Seat | Model | Id prefix | T3 `target` |
 |---|---|---|---|
-| Sol | `gpt-6.2-sol`, high, fast | `S` | `{"providerInstanceId": "codex", "model": "gpt-6.2-sol", "options": {"reasoningEffort": "high", "serviceTier": "priority"}}` |
-| Opus | `claude-opus-5-5`, high | `O` | `{"providerInstanceId": "claudeAgent", "model": "claude-opus-5-5", "options": {"effort": "high"}}` |
+| Sol | `gpt-6.2-sol` | `S` | the Hunt row of `~/.agents/delegation.md` |
+| Opus | `claude-opus-5-5` | `O` | the Build row of `~/.agents/delegation.md` |
 
-This table sets the reviewers for this skill, in place of the Hunt row in
-`~/.agents/delegation.md`. Swap a seat only when the user names another model.
+These seats replace the Hunt row as reviewers. Swap a seat only when the
+user names another model.
 
-**Routing.** In T3, call `orchestrator_capabilities` once. Every panel and
-cross-check call is a new `delegate_task` (`role: "review"`,
-`mode: "async"`) with a new `clientRequestId`; save each `taskId`.
-`childThreadId` is storage, not a target: review runs only through
-`delegate_task`, never `t3_thread_send`, `create_threads`, or
-`t3_thread_launch`. Outside T3, run the seats your harness reaches natively
-(Opus in Claude Code, Sol in Codex) and keep each subagent ID.
+**Routing.** In T3, call `orchestrator_capabilities` once per thread (again
+only after an error). Every panel and cross-check call is a new
+`delegate_task` (`role: "review"`, `mode: "async"`) with a new
+`clientRequestId`; save each `taskId`. `childThreadId` is storage, not a
+target: review runs only through `delegate_task`, never `t3_thread_send`,
+`create_threads`, or `t3_thread_launch`. Outside T3, keep each subagent ID.
 
 **Short seat.** A seat that cannot run (provider missing, credits out, two
 failed starts) drops out. With one seat left, ask the user once which model
@@ -69,20 +65,16 @@ change close to a trigger, say so in one line of your report.
 
 ## Budget
 
-- If the repo has a tier script, run the tier command its `AGENTS.md` or
-  `docs/agents/workflow.md` names: `python3 scripts/review-tier.py [base]` or
-  `python3 scripts/check-pr-body.py tier [base]`. Tier 0: no review.
-  Tier 1: up to 2 rounds. Tier 2: up to 3.
+- With a tier script, run the tier command the repo's `AGENTS.md` or
+  `docs/agents/workflow.md` names. Tier 1: up to 2 rounds. Tier 2: up to 3.
 - No tier script: 2 rounds; 3 for security, permissions, auth, data loss,
   or state/concurrency, or when the user asks.
 - 3 rounds is the ceiling; only the user lifts it. A lift adds one round
   unless the user names more.
-- A round is one panel pass plus its merge and cross-check. Cross-check
-  calls are part of their round.
+- A round is one panel pass plus its merge and cross-check.
 - Round 1 leaving only nits ends the loop, unless a nit fix touches a
   tier 1+ file (step 6). Declined nits and fixes to tier 0 files only need
   no new round.
-- A merge round (see After approval) does not count against the budget.
 
 ## 1. Scope
 
@@ -92,7 +84,8 @@ Otherwise stop and ask.
 
 Find the base after `git fetch origin`:
 
-- PR: `gh pr view <n> --json baseRefName,headRefOid`. Check out the branch
+- PR: read its base and head (`pull_request_read` in T3, else
+  `gh pr view <n> --json baseRefName,headRefOid`). Check out the branch
   only if clean. Confirm `HEAD` is the PR head, or ahead only by this
   change. Base: `git merge-base HEAD origin/<baseRefName>`.
 - Local: `git merge-base HEAD origin/<default-branch>`, or
@@ -104,26 +97,13 @@ Find the base after `git fetch origin`:
 Commit the change in those paths before round 1, untracked files included,
 so nothing reviewed sits outside the hash. The change is `<base>..<head>`,
 where `<head>` is that commit's sha. Use one diff command all rounds.
-Compute the 12-char diff hash of exactly that commit with the `diff-hash`
-mode of the repo's configured PR-body checker (`scripts/check-pr-body.py`,
-or an integrated check such as `scripts/review-tier.py`), e.g.
-`python3 scripts/check-pr-body.py diff-hash <base> <head>`, or, when the
-repo has no checker or its checker has no `diff-hash` mode, with this
-one-liner (which hashes `<merge-base>^{tree}..<head>^{tree}` so local
-diff-rendering git config cannot change it, matching the current template
-checker):
-
-```
-python3 -c 'import hashlib,subprocess,sys; g=lambda *a:subprocess.check_output(["git",*a],text=True).strip(); b,h=g("merge-base",sys.argv[2],sys.argv[1]),sys.argv[2]; t=lambda r:g("rev-parse","--verify",r+"^{tree}"); print(hashlib.sha256((t(b)+".."+t(h)+"\n").encode()).hexdigest()[:12])' <base> <head>
-```
+Compute its 12-char diff hash with the command the brief below gives.
 
 State intent and out-of-scope in 1-2 sentences. Before round 1, check
 `git diff --shortstat <base> <head>` (or `python3 scripts/pr-size.py` when
 present): when the change spans two unrelated top-level modules and
 approaches `size/XL` (~500+ behavior lines), pause and ask the user whether
-to split it into stacked PRs before starting the panel. Copy the PR body's (or
-draft evidence's) `Existing tests modified/removed` entry into the brief's
-`Test changes:` line, or write `None`.
+to split it into stacked PRs before starting the panel.
 Run covering checks; send only code that passes them. If a check needs
 set-up (dependencies, browsers), do it before round 1 and say so in
 `Checks:`, so every seat can rerun it. Note missing or pre-failing checks in
@@ -131,11 +111,11 @@ the brief.
 
 ## 2. Round 1: blind panel
 
-Start every seat in one message, in parallel, with the same brief. Each seat
-sees only its own brief, never another seat's findings: blindness is what
-makes overlap meaningful. Wait for every seat's notice, with scoped files
-untouched and no polling. A timeout, error, or empty reply is not approval:
-cancel that seat, confirm it stopped, and restart it once.
+Start every seat with the same brief. Each seat sees only its own brief,
+never another seat's findings: blindness is what makes overlap meaningful.
+Wait for every seat's notice, with scoped files untouched and no polling. A
+timeout, error, or empty reply is not approval: cancel that seat, confirm it
+stopped, and restart it once.
 
 Report to the user once per round, after its merge and cross-check settle.
 A seat that finishes while others are still out goes into the ledger, and
@@ -189,13 +169,10 @@ stable across rounds; write "None." under Findings when there are none.
 | <each standards rule by heading> | pass, or <finding id> |
 ```
 
-`<P>` is the seat's id prefix.
-
 ## 3. Merge
 
-- Read each finding against the code yourself and set its severity. Another
-  path, rare case, or small cost is a nit, whatever label it came with. A
-  blocker or should without evidence is a nit.
+- Read each finding against the code yourself and set its severity by the
+  brief's rules.
 - Findings with the same root cause become one `L` id that lists every seat
   id.
 - Found by both seats: **confirmed**; no cross-check.
@@ -235,7 +212,7 @@ Reply in Markdown, one line per finding:
 - **L2:** confirm | refute (adjacent: clean | <new bug + evidence>) | unsure: <evidence>
 ```
 
-The other seat is the only checker. Settle each finding:
+Settle each finding:
 
 | Checker | Result |
 |---|---|
@@ -272,12 +249,10 @@ the loop.
 ## 6. Next round
 
 Start one only if budget remains and a finding is `disputed` or step 5
-changed any file at tier 1 or above: behavior code, or an agent steering file
-(`AGENTS.md` or `CLAUDE.md` in any folder, `CODING_STANDARDS.md`,
-`docs/bugfix.md`, `docs/agents/*`). By default, start every seat in parallel
-with a fresh call: the round 1 brief with the new `<head>`, the ledger
-(`fixed:` / `disputed:` / `declined:` + evidence), the same base, and the
-change since last round.
+changed any file at tier 1 or above (behavior code or an agent steering
+file). By default, start every seat in parallel with a fresh call: the
+round 1 brief with the new `<head>`, the ledger (`fixed:` / `disputed:` /
+`declined:` + evidence), the same base, and the change since last round.
 
 **Single-seat re-check:** on a tier 1 change, you may run **only** the
 raising seat when all four hold: (1) no finding is `disputed`, and the other
@@ -308,10 +283,7 @@ single-seat re-check already approved the prior round), and after its merge
 and cross-check no blocker or should is `open` or `disputed`. A hash mismatch
 means a seat reviewed other content: re-run that seat on `<sha>`.
 A seat's CHANGES verdict does not block when all of its findings were
-declined or refuted. You have no concern of your own. If only Tier-0
-follow-up edits (a README nit, say) were committed after `<sha>`, the loop
-is still Approved: keep `Verdict:` on the last reviewed `<sha>` and its
-verified diff hash.
+declined or refuted. You have no concern of your own.
 
 **Stuck:** a finding is still `disputed` after a round that re-checked it,
 the budget ends with a blocker or should open, or the budget ends with a
@@ -328,19 +300,14 @@ and its diff). Budget end is not approval. The user decides among:
 
 **Override:** if, after a stuck report, the user explicitly says to ship
 anyway, the user is the last reviewer and the current behavior diff counts
-as approved. Never override on your own. Write the Verdict as
-``overridden by <user> at `<sha>` (diff `<12-hex>`)``, with the user's
-login and no `@`, and mark each open item `overridden` in the ledger.
+as approved. Never override on your own. Mark each open item `overridden`
+in the ledger.
 
 Pushing to a **draft PR** branch before review is allowed so CI runs early,
 when the user asked to open or ship a PR. **Marking a PR ready for review**
 or pushing behavior changes to an already-ready PR requires approval first.
-Never move `Verdict:` to a commit the panel did not review—agent steering
-files (`AGENTS.md` or `CLAUDE.md` in any folder, `CODING_STANDARDS.md`,
-`docs/bugfix.md`, `docs/agents/*`) are tier 1 and require re-review after
-fixes. If you update a PR body after approval, add the Verdict and Reviewers items and a folded
-ledger under the body's `## Review` section, after its Tier item (layout in
-the `pr` skill; add the section above the model blurb if the body has none):
+If you update a PR body after approval, add these items under its
+`## Review` section (layout in the `pr` skill):
 
 ```markdown
 - **Verdict:** approved at `<sha>` (diff `<12-hex>`) | overridden by <user> at `<sha>` (diff `<12-hex>`)
@@ -357,26 +324,12 @@ the `pr` skill; add the section above the model blurb if the body has none):
 </details>
 ```
 
-Keep the Verdict item in exactly this shape: CI scripts match it and verify
-`<12-hex>` against the hash of `<merge-base>^{tree}..<sha>^{tree}`. `<sha>` is
-the short hash of the commit the panel approved or the user overrode;
-`<12-hex>` is the hash you verified against the approving seats' headers
-under Approved, never one recomputed over a commit no seat reviewed. Write
-the ``(diff `<12-hex>`)`` suffix when the repo's configured PR-body checker
-(`scripts/check-pr-body.py`, or an integrated check such as
-`scripts/review-tier.py`) has a `diff-hash` mode, or the repo has no
-checker. A repo whose checker predates `diff-hash` keeps the plain `` approved at `<sha>` `` shape (and
-`` overridden by <user> at `<sha>` ``), since its CI rejects the suffix, until
-`/simianize` upgrades the checker. Drop
-`, <n> narrowed` or `, <n> overridden` when there is none. A later commit
-that changes any tier ≥ 1 file needs a new loop, a new `<sha>`, and a new
-diff hash; a merge of the base branch follows After approval instead. `×<a>`
-counts a seat's panel and cross-check calls; list only seats that ran. Drop
-the `<details>` block when no seat raised a finding.
-
-To enforce this in a repo's CI, copy `scripts/check-pr-body.py` from this
-skill into the repo's `scripts/`, fill its `TODO(repo)` blanks, and add the
-workflow at the bottom of that file. Its `tier` mode prints `Review tier: N`.
+`<sha>` is the commit the panel approved or the user overrode; `<12-hex>`
+is the hash you verified against the approving seats' headers, never one
+recomputed over a commit no seat reviewed. A repo whose checker has no
+`diff-hash` mode keeps the plain `` approved at `<sha>` `` shape until
+`/simianize` upgrades it. Drop `, <n> narrowed` or `, <n> overridden` when
+there is none, and the `<details>` block when no seat raised a finding.
 
 Report to the user in this shape:
 
@@ -406,13 +359,12 @@ When the base branch moves after approval:
   approved branch.
 - Leave the Verdict item as it is. Never point it at a commit that no seat
   and not the user saw, and never move a user's override.
-- Run the PR-body check. Pass: push. Fail on the merge: run one **merge
-  round**. Every seat reviews only the conflict resolution
-  (`git show --remerge-diff <merge>`), and the round does not count against
-  the budget. APPROVE: set the Verdict to the merge commit and its diff hash
-  (the configured checker's `diff-hash origin/<base> <merge>`, e.g.
-  `python3 scripts/check-pr-body.py diff-hash origin/<base> <merge>`). A confirmed
-  blocker or should: fix it in a normal round, which counts; with no budget
-  left, the loop is Stuck.
+- Run the PR-body check. Pass: push. Fail: if every flagged change comes
+  from resolving the merge conflict, run one **merge round**, which does not
+  count against the budget: every seat reviews only the resolution
+  (`git show --remerge-diff <merge>`); on APPROVE set the Verdict to the
+  merge commit and its `diff-hash origin/<base> <merge>`. Otherwise, or on a
+  confirmed blocker or should, run a normal round, which counts; with no
+  budget left, the loop is Stuck.
 - An overridden PR whose check fails after the merge goes back to the user
   as Stuck; it gets no merge round.
