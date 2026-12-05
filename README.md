@@ -54,8 +54,8 @@ An update overwrites local edits to an upstream skill. These skills carry local 
 
 - `pr` (upstream `mattpocock/skills`): the `+`/`-` colour rule for `diff` blocks, `Review` section with `Tier`/`Cap raised`/diff-hash `Verdict`, UI screenshot requirement, and `Existing tests modified/removed` + `Not verified here` evidence lines.
 - `code-review` (upstream `mattpocock/skills`): tightened model-invoked description.
-- `wizard` (upstream `mattpocock/skills`): tightened model-invoked description.
-- `git-guardrails-claude-code`, `setup-pre-commit`, `migrate-to-shoehorn` (upstream `mattpocock/skills`): set `disable-model-invocation: true` with concise human-facing descriptions.
+- `setup-pre-commit` (upstream `mattpocock/skills`): set `disable-model-invocation: true` with a concise human-facing description.
+- `setup-matt-pocock-skills` (upstream `mattpocock/skills`): `domain.md` no longer names the deleted `grill-with-docs`.
 
 Restore those edits with `git checkout -p` before you commit. Skills not listed in `.skill-lock.json` are authored here and have no upstream.
 
