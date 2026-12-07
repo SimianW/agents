@@ -11,7 +11,9 @@ Global steering for Claude Code, Codex and Antigravity, shared by every machine.
 | `.skill-lock.json` | the [skills CLI](https://github.com/vercel-labs/skills): where each upstream skill came from |
 | `bin/sync`, `systemd/`, `launchd/` | the timer (Linux) or launchd agent (macOS) that pulls this repo every 10 minutes |
 | `bin/session-check` | the SessionStart hook of Claude Code and Codex |
+| `bin/lead-check` | the PostToolUse hook of Claude Code: in a `/simian-mode` session it reminds the lead to delegate at its 6th hands-on call in a row, and to hand off once the context passes 200k tokens |
 | `bin/check-text`, `.github/workflows/check.yml` | CI on every PR and push to `main`: skill frontmatter, skill names, `~/.agents` paths and relative links, the Claude import, and the upstream-edit list below; run `bin/check-text` before you push |
+| `bin/lead-check-test` | CI: tests `bin/lead-check` against synthetic transcripts; run it after editing the hook |
 | `machine.md` | not tracked; facts and rules for this machine only (access, local page address, tools and paths), imported by `AGENTS.md` ("This machine") |
 | `machine.example.md` | the headings a `machine.md` starts from |
 
@@ -93,5 +95,5 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/$P.plist
 launchctl kickstart gui/$(id -u)/$P   # one run now; check `last exit code` in `launchctl print`
 ```
 
-5. Hooks: add `sh "$HOME/.agents/bin/session-check"` as a `SessionStart` command hook in `~/.claude/settings.json` and in `~/.codex/hooks.json`, then approve the new Codex hook in Codex with `/hooks`.
+5. Hooks: add `sh "$HOME/.agents/bin/session-check"` as a `SessionStart` command hook in `~/.claude/settings.json` and in `~/.codex/hooks.json`, then approve the new Codex hook in Codex with `/hooks`. In `~/.claude/settings.json`, also add `python3 "$HOME/.agents/bin/lead-check"` as a `PostToolUse` command hook with matcher `*`.
 6. Machine-local skills and leftovers: see [Machine-local skills and files](#machine-local-skills-and-files).

@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""PostToolUse hook for Claude Code: keeps a lead session's context window small.
+
+Silent unless the session is a lead: a user message in its transcript ran `/simian-mode`, and
+its first prompt is not a sub-agent brief. For a lead it prints a reminder (additionalContext,
+which only the model sees) at two points:
+  block   BLOCK hands-on calls (Bash, Read, Edit, Write, Grep, Glob, NotebookEdit, preview_*)
+          since the lead's last delegation or the last new prompt, and every BLOCK calls after.
+  budget  the context passed BUDGET tokens, and again at each STEP above it.
+
+It reads the transcript incrementally (only bytes added since the last call) and keeps one
+state file per session in ${XDG_STATE_HOME:-~/.local/state}/agents-lead-check/, removing files
+older than 14 days. Calls made inside a subagent are ignored. Any error exits 0 with no output,
+so a broken hook never blocks a tool call.
+
+Stdlib only. Wiring: README, "New machine", step 5. Test: bin/lead-check-test.
+"""
+import fcntl
+import json
+import os
+import re
+import sys
+import time
+
+BLOCK = 6
+BUDGET = 200_000
+STEP = 50_000
+KEEP_DAYS = 14
+
+# Tool names arrive bare ("Bash") or prefixed ("mcp__server__x_Bash", "mcp__t3-code__delegate_task").
+HANDS = re.compile(r"(?:^|_)(?:Bash|Read|Edit|Write|Grep|Glob|NotebookEdit)$|(?:^|__)preview_\w+$")
+DELEGATE = re.compile(
+    r"(?:^|_)(?:Agent|Task|SendMessage|Workflow)$"
+    r"|(?:^|__)(?:delegate_task|t3_thread_send|t3_thread_launch|create_threads)$"
+)
+CHILD = re.compile(r"Act as the [\w-]+ sub-agent")
+LEAD_MARKS = ("<command-name>/simian-mode</command-name>", "skills/simian-mode\n")
+NOT_A_PROMPT = ("<system-reminder>", "Base directory for this skill", "<local-command", "<command-name>/compact")
+
+
+def user_text(content):
+    """Text a user-role entry carries outside tool results, or None for a pure tool-result entry."""
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return None
+    if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
+        return None
+    return "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
+
+
+def scan(path, st):
+    """Fold transcript bytes added since st['offset'] into st."""
+    try:
+        size = os.path.getsize(path)
+    except OSError:
+        return
+    if size < st["offset"]:  # the file was replaced: start over
+        st.update(offset=0)
+    with open(path, "rb") as fh:
+        fh.seek(st["offset"])
+        chunk = fh.read()
+    end = chunk.rfind(b"\n") + 1  # complete lines only
+    st["offset"] += end
+    for raw in chunk[:end].splitlines():
+        try:
+            d = json.loads(raw)
+        except ValueError:
+            continue
+        if not isinstance(d, dict) or d.get("isSidechain"):
+            continue
+        msg = d.get("message") if isinstance(d.get("message"), dict) else {}
+        if d.get("type") == "user":
+            text = user_text(msg.get("content"))
+            if text is None or not text.strip():
+                continue
+            if not st["seen_prompt"]:
+                st["seen_prompt"] = True
+                st["child"] = bool(CHILD.search(text[:600]))
+            if any(m in text + "\n" for m in LEAD_MARKS):
+                st["lead"] = True
+            if not d.get("isMeta") and not text.lstrip().startswith(NOT_A_PROMPT):
+                st["count"] = 0  # a new prompt or wake-up starts a new block
+        elif d.get("type") == "assistant":
+            u = msg.get("usage")
+            if isinstance(u, dict):
+                ctx = sum(u.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+                if ctx:
+                    st["ctx"] = ctx
+                    if ctx < BUDGET:
+                        st["budget_mark"] = 0  # compacted: the next crossing reminds again
+
+
+def sweep(state_dir):
+    cutoff = time.time() - KEEP_DAYS * 86400
+    for name in os.listdir(state_dir):
+        p = os.path.join(state_dir, name)
+        try:
+            if os.path.getmtime(p) < cutoff:
+                os.remove(p)
+        except OSError:
+            pass
+
+
+def main():
+    inp = json.load(sys.stdin)
+    if inp.get("agent_id") or inp.get("agent_type"):  # a subagent's call, not the lead's
+        return
+    session, path, tool = inp.get("session_id"), inp.get("transcript_path"), inp.get("tool_name") or ""
+    if not session or not path or "/subagents/" in path:
+        return
+    base = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+    state_dir = os.path.join(base, "agents-lead-check")
+    os.makedirs(state_dir, exist_ok=True)
+    state_path = os.path.join(state_dir, re.sub(r"[^\w.-]", "_", session) + ".json")
+    new = not os.path.exists(state_path)
+    with open(state_path, "a+") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)  # parallel tool calls run this hook concurrently
+        fh.seek(0)
+        st = dict(offset=0, seen_prompt=False, child=False, lead=False, count=0, ctx=0, budget_mark=0)
+        try:
+            st.update(json.loads(fh.read() or "{}"))
+        except ValueError:
+            pass
+        scan(path, st)
+        if DELEGATE.search(tool):
+            st["count"] = 0
+        elif HANDS.search(tool):
+            st["count"] += 1
+        out = []
+        if st["lead"] and not st["child"]:
+            if HANDS.search(tool) and st["count"] >= BLOCK and st["count"] % BLOCK == 0:
+                out.append(
+                    f"lead-check: {st['count']} hands-on calls since your last delegation. "
+                    "If one or two more calls finish this block, finish it. Otherwise hand the rest to a "
+                    "delegate now: brief it with what you have found so far, and keep only its report in this thread."
+                )
+            mark = st["ctx"] // STEP * STEP
+            if st["ctx"] >= BUDGET and mark > st["budget_mark"]:
+                st["budget_mark"] = mark
+                out.append(
+                    f"lead-check: this thread's context is at {st['ctx'] // 1000}k tokens (budget {BUDGET // 1000}k). "
+                    "Reach the next stopping point, then write a handoff (state, open items, links to the PR, issue "
+                    "and run report) and propose continuing in a new thread."
+                )
+        fh.seek(0)
+        fh.truncate()
+        fh.write(json.dumps(st))
+    if new:
+        sweep(state_dir)
+    if out:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "\n".join(out)}}))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        pass
+    sys.exit(0)

@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Tests bin/lead-check against synthetic transcripts; CI runs it. Usage: bin/lead-check-test"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lead-check")
+SIMIAN = "<command-message>simian-mode</command-message>\n<command-name>/simian-mode</command-name>"
+failures = []
+
+
+class Session:
+    def __init__(self, tmp, name, first_prompt):
+        self.name, self.path = name, os.path.join(tmp, name + ".jsonl")
+        self.env = dict(os.environ, XDG_STATE_HOME=os.path.join(tmp, "state"))
+        open(self.path, "w").close()
+        self.prompt(first_prompt)
+
+    def add(self, entry):
+        with open(self.path, "a") as fh:
+            fh.write(json.dumps(entry) + "\n")
+
+    def prompt(self, text, **extra):
+        self.add({"type": "user", "message": {"role": "user", "content": text}, **extra})
+
+    def usage(self, tokens):
+        self.add({"type": "assistant", "message": {"role": "assistant", "content": [], "usage": {
+            "input_tokens": 10, "cache_read_input_tokens": tokens - 10, "cache_creation_input_tokens": 0}}})
+
+    def call(self, tool, **extra):
+        """Run the hook for one tool call; return its additionalContext ('' when silent)."""
+        self.add({"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "ok"}]}})
+        inp = {"session_id": self.name, "transcript_path": self.path, "tool_name": tool, **extra}
+        r = subprocess.run([sys.executable, HOOK], input=json.dumps(inp), capture_output=True, text=True, env=self.env)
+        if r.returncode != 0 or r.stderr:
+            failures.append(f"{self.name}: exit {r.returncode}, stderr {r.stderr!r}")
+        return json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"] if r.stdout.strip() else ""
+
+    def calls(self, tool, n):
+        return [self.call(tool) for _ in range(n)]
+
+
+def check(label, got, want):
+    if got != want:
+        failures.append(f"{label}: got {got!r}, want {want!r}")
+
+
+def spoke(outputs, word):
+    """1-based positions of the calls whose reminder contains word."""
+    return [i + 1 for i, o in enumerate(outputs) if word in o]
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    s = Session(tmp, "plain", "fix the bug")
+    check("a session outside simian-mode stays silent", spoke(s.calls("Bash", 13), "lead-check"), [])
+
+    s = Session(tmp, "lead", SIMIAN)
+    check("a lead is reminded at calls 6 and 12", spoke(s.calls("Bash", 13), "hands-on"), [6, 12])
+    check("the reminder names the count", "6 hands-on calls" in Session(tmp, "lead2", SIMIAN).calls("Read", 6)[5], True)
+
+    s = Session(tmp, "skillbody", "do the task")
+    s.prompt("Base directory for this skill: /home/x/.claude/skills/simian-mode\n\n# Simian mode", isMeta=True)
+    check("the loaded skill body marks a lead", spoke(s.calls("Bash", 6), "hands-on"), [6])
+
+    s = Session(tmp, "delegates", SIMIAN)
+    out = s.calls("Bash", 5) + [s.call("mcp__t3-code__delegate_task")] + s.calls("Bash", 5)
+    check("a delegation restarts the count", spoke(out, "lead-check"), [])
+    out = [s.call("Agent")] + s.calls("mcp__srv__x_Bash", 6)
+    check("prefixed tool names count", spoke(out, "hands-on"), [7])
+
+    s = Session(tmp, "prompts", SIMIAN)
+    out = s.calls("Bash", 5)
+    s.prompt("Delegated task finished: report follows")
+    out += s.calls("Edit", 5)
+    check("a new prompt restarts the count", spoke(out, "lead-check"), [])
+    s.prompt("<system-reminder>note</system-reminder>")
+    check("a system reminder does not restart it", spoke(s.calls("Grep", 1), "hands-on"), [1])
+
+    s = Session(tmp, "other-tools", SIMIAN)
+    out = s.calls("Bash", 5) + s.calls("mcp__t3-code__pull_request_read", 3) + s.calls("ToolSearch", 2)
+    check("tools that are not hands-on are not counted", spoke(out, "lead-check"), [])
+    check("preview tools are hands-on", spoke(s.calls("mcp__t3-code__preview_snapshot", 1), "hands-on"), [1])
+
+    s = Session(tmp, "child", "Act as the implementation sub-agent for this task. Build ticket #1.")
+    s.prompt(SIMIAN)
+    check("a sub-agent brief is never a lead", spoke(s.calls("Bash", 12), "lead-check"), [])
+
+    s = Session(tmp, "subagent-calls", SIMIAN)
+    out = [s.call("Bash", agent_id="a1") for _ in range(8)] + s.calls("Bash", 5)
+    check("calls made inside a subagent are ignored", spoke(out, "lead-check"), [])
+
+    s = Session(tmp, "budget", SIMIAN)
+    out = []
+    for tokens in (150_000, 210_000, 230_000, 262_000, 60_000, 205_000):
+        s.usage(tokens)
+        out.append(s.call("ToolSearch"))
+    check("budget reminders at 200k, each 50k step, and again after a compact", spoke(out, "context is at"), [2, 4, 6])
+    check("the budget reminder names the size", "210k tokens" in out[1], True)
+    s = Session(tmp, "budget-plain", "fix the bug")
+    s.usage(400_000)
+    check("no budget reminder outside simian-mode", s.call("Bash"), "")
+
+    for label, stdin in (("empty stdin", ""), ("not JSON", "{"), ("no transcript", json.dumps(
+            {"session_id": "x", "transcript_path": os.path.join(tmp, "missing.jsonl"), "tool_name": "Bash"}))):
+        r = subprocess.run([sys.executable, HOOK], input=stdin, capture_output=True, text=True,
+                           env=dict(os.environ, XDG_STATE_HOME=os.path.join(tmp, "state")))
+        check(f"{label}: exits 0 and stays silent", (r.returncode, r.stdout, r.stderr), (0, "", ""))
+
+if failures:
+    print("\n".join(failures))
+    sys.exit(1)
+print("lead-check-test: ok")
