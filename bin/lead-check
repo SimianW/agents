@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""PostToolUse hook for Claude Code: keeps a lead session's context window small.
+"""PostToolUse hook for Claude Code: keeps a lead session's context window small by delegating.
 
 Silent unless the session is a lead: a user message in its transcript ran `/simian-mode`, and
 its first prompt is not a sub-agent brief. For a lead it prints a reminder (additionalContext,
-which only the model sees) at two points:
-  block   BLOCK hands-on calls (Bash, Read, Edit, Write, Grep, Glob, NotebookEdit, preview_*)
-          since the lead's last delegation or the last new prompt, and every BLOCK calls after.
-  budget  the context passed BUDGET tokens, and again at each STEP above it.
+which only the model sees) at BLOCK hands-on calls (Bash, Read, Edit, Write, Grep, Glob,
+NotebookEdit, preview_*) since the lead's last delegation or the last new prompt, and every BLOCK
+calls after. Context size is left to Claude Code's auto-compact.
 
 It reads the transcript incrementally (only bytes added since the last call) and keeps one
 state file per session in ${XDG_STATE_HOME:-~/.local/state}/agents-lead-check/, removing files
@@ -23,8 +22,6 @@ import sys
 import time
 
 BLOCK = 6
-BUDGET = 200_000
-STEP = 50_000
 KEEP_DAYS = 14
 
 # Tool names arrive bare ("Bash") or prefixed ("mcp__server__x_Bash", "mcp__t3-code__delegate_task").
@@ -81,14 +78,6 @@ def scan(path, st):
                 st["lead"] = True
             if not d.get("isMeta") and not text.lstrip().startswith(NOT_A_PROMPT):
                 st["count"] = 0  # a new prompt or wake-up starts a new block
-        elif d.get("type") == "assistant":
-            u = msg.get("usage")
-            if isinstance(u, dict):
-                ctx = sum(u.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
-                if ctx:
-                    st["ctx"] = ctx
-                    if ctx < BUDGET:
-                        st["budget_mark"] = 0  # compacted: the next crossing reminds again
 
 
 def sweep(state_dir):
@@ -117,7 +106,7 @@ def main():
     with open(state_path, "a+") as fh:
         fcntl.flock(fh, fcntl.LOCK_EX)  # parallel tool calls run this hook concurrently
         fh.seek(0)
-        st = dict(offset=0, seen_prompt=False, child=False, lead=False, count=0, ctx=0, budget_mark=0)
+        st = dict(offset=0, seen_prompt=False, child=False, lead=False, count=0)
         try:
             st.update(json.loads(fh.read() or "{}"))
         except ValueError:
@@ -134,14 +123,6 @@ def main():
                     f"lead-check: {st['count']} hands-on calls since your last delegation. "
                     "If one or two more calls finish this block, finish it. Otherwise hand the rest to a "
                     "delegate now: brief it with what you have found so far, and keep only its report in this thread."
-                )
-            mark = st["ctx"] // STEP * STEP
-            if st["ctx"] >= BUDGET and mark > st["budget_mark"]:
-                st["budget_mark"] = mark
-                out.append(
-                    f"lead-check: this thread's context is at {st['ctx'] // 1000}k tokens (budget {BUDGET // 1000}k). "
-                    "Reach the next stopping point, then write a handoff (state, open items, links to the PR, issue "
-                    "and run report) and propose continuing in a new thread."
                 )
         fh.seek(0)
         fh.truncate()

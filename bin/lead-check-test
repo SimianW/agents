@@ -25,10 +25,6 @@ class Session:
     def prompt(self, text, **extra):
         self.add({"type": "user", "message": {"role": "user", "content": text}, **extra})
 
-    def usage(self, tokens):
-        self.add({"type": "assistant", "message": {"role": "assistant", "content": [], "usage": {
-            "input_tokens": 10, "cache_read_input_tokens": tokens - 10, "cache_creation_input_tokens": 0}}})
-
     def call(self, tool, **extra):
         """Run the hook for one tool call; return its additionalContext ('' when silent)."""
         self.add({"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "ok"}]}})
@@ -90,17 +86,6 @@ with tempfile.TemporaryDirectory() as tmp:
     s = Session(tmp, "subagent-calls", SIMIAN)
     out = [s.call("Bash", agent_id="a1") for _ in range(8)] + s.calls("Bash", 5)
     check("calls made inside a subagent are ignored", spoke(out, "lead-check"), [])
-
-    s = Session(tmp, "budget", SIMIAN)
-    out = []
-    for tokens in (150_000, 210_000, 230_000, 262_000, 60_000, 205_000):
-        s.usage(tokens)
-        out.append(s.call("ToolSearch"))
-    check("budget reminders at 200k, each 50k step, and again after a compact", spoke(out, "context is at"), [2, 4, 6])
-    check("the budget reminder names the size", "210k tokens" in out[1], True)
-    s = Session(tmp, "budget-plain", "fix the bug")
-    s.usage(400_000)
-    check("no budget reminder outside simian-mode", s.call("Bash"), "")
 
     for label, stdin in (("empty stdin", ""), ("not JSON", "{"), ("no transcript", json.dumps(
             {"session_id": "x", "transcript_path": os.path.join(tmp, "missing.jsonl"), "tool_name": "Bash"}))):
