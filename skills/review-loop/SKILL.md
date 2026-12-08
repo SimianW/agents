@@ -13,10 +13,10 @@ creep, and push back with evidence.
 
 ## Panel
 
-| Seat | Model | Id prefix | T3 `target` |
-|---|---|---|---|
-| Sol | `gpt-6.1-sol` | `S` | the Hunt row of `~/.agents/delegation.md` |
-| Opus | `claude-opus-5-5` | `O` | the Build row of `~/.agents/delegation.md` |
+| Seat | Id prefix | Model & T3 `target` |
+|---|---|---|
+| Sol | `S` | the `Hunt` row of `~/.agents/delegation.md` |
+| Opus | `O` | the `Build` row of `~/.agents/delegation.md` |
 
 These seats replace the Hunt row as reviewers. Swap a seat only when the
 user names another model.
@@ -328,7 +328,7 @@ If you update a PR body after approval, add these items under its
 
 ```markdown
 - **Verdict:** approved at `<sha>` (diff `<12-hex>`) | overridden by <user> at `<sha>` (diff `<12-hex>`)
-- **Reviewers:** gpt-6.1-sol ×<a>, claude-opus-5-5 ×<b>
+- **Reviewers:** <hunt-model> ×<a>, <build-model> ×<b>
 
 <details>
 <summary>Findings: <n> fixed, <n> declined, <n> deferred, <n> narrowed, <n> overridden</summary>
