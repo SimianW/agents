@@ -8,7 +8,8 @@ Starting subagents and verifying their work.
 |---|---|---|---|
 | **Build** | features, fixes, refactors, scripts; diagnosing and fixing a reported bug as one block; builds needing design decisions or spanning modules | Opus | `{"providerInstanceId": "claudeAgent", "model": "claude-opus-5-5", "options": {"effort": "high"}}` |
 | **Build-light** | docs, packaging, small scripts, edits whose brief lists every change | Sonnet | `{"providerInstanceId": "claudeAgent", "model": "claude-sonnet-5-5", "options": {"effort": "medium"}}` |
-| **Hunt** | review a diff, report, or design someone else wrote; proactive audits for unreported bugs | Sol | `{"providerInstanceId": "codex", "model": "gpt-6.1-sol", "options": {"reasoningEffort": "high", "serviceTier": "priority"}}` |
+| **Hunt-1** (`Hunt`) | review a diff, report, or design someone else wrote; proactive audits for unreported bugs; `review-loop` seat 1 (prefix `A`) | Sol | `{"providerInstanceId": "codex", "model": "gpt-6.1-sol", "options": {"reasoningEffort": "high", "serviceTier": "priority"}}` |
+| **Hunt-2** | `review-loop` cross-family seat 2 & Round 2+ over-engineering counterweight (prefix `B`) | Opus | `{"providerInstanceId": "claudeAgent", "model": "claude-opus-5-5", "options": {"effort": "high"}}` |
 | **Drive** | lab and browser runs, scripted (Playwright, CDP, harness scripts) or computer-use (screenshots, mouse, keyboard) | Sol | `{"providerInstanceId": "codex", "model": "gpt-6.2-sol", "options": {"reasoningEffort": "high", "serviceTier": "priority"}}` |
 | **Chore** | read, extract, or summarize files, PDFs, logs, and web pages; locate code; rule-based edits; version bumps | Haiku | `{"providerInstanceId": "claudeAgent", "model": "claude-haiku-5-5", "options": {"effort": "high"}}` |
 

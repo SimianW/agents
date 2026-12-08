@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: "Two-axis diff review (Standards + Spec) from a fixed point. Use when asked to review a branch, PR, WIP changes, or \"review since X\"."
+description: "Two-axis diff review (Standards + Spec) after /implement or /implement-spec, or when explicitly asked for a spec/standards review."
 ---
 
 Two-axis review of the diff between `HEAD` and a fixed point the user supplies:
