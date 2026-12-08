@@ -21,7 +21,7 @@ the end of the body (layout in the `pr` skill):
 
     - **Tier:** 1
     - **Verdict:** approved at `fd81ae1` (diff `a1b2c3d4e5f6`)
-    - **Reviewers:** gpt-6.2-sol ×2, claude-opus-5-5 ×2
+    - **Reviewers:** gpt-6.1-sol ×2, claude-opus-5-5 ×2
 
 The check enforces:
 
