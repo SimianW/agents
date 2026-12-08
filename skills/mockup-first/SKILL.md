@@ -1,6 +1,6 @@
 ---
 name: mockup-first
-description: Show an HTML mockup and wait for user approval before any visible frontend change (new screen, layout, styling, interaction, motion, or visuals).
+description: Invoke before any intended UI visual or interaction change—show an HTML mockup and wait for user approval.
 ---
 
 # Mockup first
