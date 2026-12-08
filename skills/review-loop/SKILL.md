@@ -15,7 +15,7 @@ creep, and push back with evidence.
 
 | Seat | Model | Id prefix | T3 `target` |
 |---|---|---|---|
-| Sol | `gpt-6.2-sol` | `S` | the Hunt row of `~/.agents/delegation.md` |
+| Sol | `gpt-6.1-sol` | `S` | the Hunt row of `~/.agents/delegation.md` |
 | Opus | `claude-opus-5-5` | `O` | the Build row of `~/.agents/delegation.md` |
 
 These seats replace the Hunt row as reviewers. Swap a seat only when the
@@ -39,7 +39,7 @@ One row per merged finding, kept from round 1 to the report:
 - `L` id, and the seat ids it merges (`L1` = `S1`, `O2`);
 - severity: `blocker`, `should`, or `nit`;
 - found by, and cross-check result (confirmed by / refuted by);
-- outcome: `open`, `fixed`, `disputed`, `declined`, `narrowed`, or
+- outcome: `open`, `fixed`, `disputed`, `declined`, `deferred`, `narrowed`, or
   `overridden`;
 - chain: the `L` id whose fix wrote the code it is in (`L8 ← L6`), if any;
 - evidence: file:line trace, repro, or test output.
@@ -150,6 +150,8 @@ reasons. Other paths, rare cases, small perf, extra compat: nits.
 blocker = intended case wrong. should = real bug on a real path, in intent. nit = rest.
 A real path is a user action or a call the repo's own code makes. A defect only
 tests or hand-built inputs reach is a nit unless the intent names that path.
+A defect in internal tooling (one-off lab/eval scripts, fixtures, or test
+helpers) is a nit unless it invalidates a reported result or leaks secrets.
 A standards rule sets its own severity when it names one.
 Every blocker or should needs evidence: a file:line trace of the failing path,
 a repro, or a failing test. Without evidence it counts as a nit.
@@ -180,11 +182,12 @@ stable across rounds; write "None." under Findings when there are none.
   the evidence. Lowering a seat's blocker or should needs your own evidence
   (repro, trace) in the ledger.
 - Solo blocker or should: if it includes a reproducible failing test or an
-  unambiguous static crash/fault path **and** you verify it in code and
-  agree to fix it, mark it **confirmed** directly and skip cross-check. Send
-  all other solo blockers and shoulds (uncertain, likely decline or
-  downgrade, no repro, or design trade-off) to cross-check. Solo nit: you
-  decide alone.
+  unambiguous static crash/fault path **and** you verify it in code, agree to
+  fix it, and the fix is small and proportionate to live risk, mark it
+  **confirmed** directly and skip cross-check. Send all other solo blockers and
+  shoulds (uncertain, likely decline/defer or downgrade, disproportionate fix
+  cost, no repro, or design trade-off) to cross-check. Solo nit: you decide
+  alone.
 
 ## 4. Cross-check
 
@@ -196,20 +199,24 @@ the raising seat's name left out. Skip the call for a seat that has none.
 Check findings only. Do not edit, commit, push, or start subagents.
 Repo: <abs path> Base: <sha> Head: <sha> Intent: <intent>
 See: git diff <base> <head> [-- <paths>]
-For each finding, read the code and decide confirm, refute, or unsure.
-Back confirm or refute with evidence: a file:line trace, a repro, or test output.
-When you refute a finding on stateful, windowed, or branching code, do not stop
-at refuting the reported trace: trace every read and write of the involved state
-in the enclosing function against the stated intent (not just the PR's new tests)
-and try 2-3 minimal boundary sequences (such as an idle/grace step, a gap between
-calls, reset/re-entry, or early exit). Report any real bug on a real path
-introduced or worsened by this diff with a repro trace, or write "adjacent: clean".
+For each finding, read the code and decide confirm, refute, defer, or unsure.
+Back confirm, refute, or defer with evidence: a file:line trace, a repro, test
+output, or fix-cost vs. live-risk trade-off. Use defer when the path is
+technically possible but fixing it adds disproportionate state, branches, or
+tests relative to live risk (file as a follow-up instead of fixing in this PR).
+On a Tier 2 diff, when you refute a finding on stateful, windowed, or branching
+code, do not stop at refuting the reported trace: trace every read and write of
+the involved state in the enclosing function against the stated intent (not just
+the PR's new tests) and try 2-3 minimal boundary sequences (such as an idle/grace
+step, a gap between calls, reset/re-entry, or early exit). Report any real bug
+on a real path introduced or worsened by this diff with a repro trace, or write
+"adjacent: clean".
 
 - **L2 · should** `<file>:<line>`: <claim>
   **Evidence given:** <evidence>
 
 Reply in Markdown, one line per finding:
-- **L2:** confirm | refute (adjacent: clean | <new bug + evidence>) | unsure: <evidence>
+- **L2:** confirm | refute (adjacent: clean | <new bug + evidence>) | defer: <fix cost vs. live risk> | unsure: <evidence>
 ```
 
 Settle each finding:
@@ -218,14 +225,17 @@ Settle each finding:
 |---|---|
 | confirms with evidence | **confirmed** |
 | refutes with evidence | check the involved state's reads and writes yourself once; if the adjacent code is clean, `declined` as a nit; if refutation or your check surfaces an adjacent bug, log it as a new `L` id and fix it |
+| defers with fix-cost vs. live-risk reasoning | mark `deferred` and file a follow-up issue (do not fix in this PR) |
 | anything else | you judge from the evidence; still unclear: `disputed` |
 
 You may still dispute a confirmed finding, with evidence.
 
 ## 5. Fix
 
-Confirmed means real; severity sets the action. Fix every confirmed blocker
-and should in one batch. A nit, confirmed or not, is declined unless it is a
+Confirmed means real; severity and fix cost set the action. Fix every confirmed
+blocker and proportionate should in one batch. A confirmed should whose fix adds
+disproportionate state, branches, or test weight for a rare path is `deferred`
+and filed as a follow-up. A nit, confirmed or not, is declined unless it is a
 one-line change inside the intent.
 
 - Agree: smallest fix. Prefer delete or narrow over new lock, cache,
@@ -234,17 +244,21 @@ one-line change inside the intent.
   mandatory. Show it failing on the old code.
 - Disagree: mark `disputed` and write why, with evidence (file:line, test,
   output).
-- Out of scope: decline in one line. List as follow-up.
-- Chain: at the second link on one branch (`L8 ← L6 ← L1`), narrow
-  instead of patching again. Put that branch back to its base behavior, or
-  switch it off where it starts, with a test that shows the base behavior;
-  mark its findings `narrowed` and file them as one follow-up issue. If the
-  user's request named that branch, ask before cutting it.
+- Out of scope or disproportionate cost: `declined` (out of scope) or `deferred`
+  (real but high fix cost vs. live risk) in one line. List as follow-up.
+- Chain: on the first fix-on-fix link for a non-blocker (`L_new ← L_old`), or
+  the second link for a blocker (`L8 ← L6 ← L1`), narrow or defer instead of
+  patching again. Put that branch back to its base behavior, or switch it off
+  where it starts, with a test that shows the base behavior; mark its findings
+  `narrowed` (or `deferred`) and file them as one follow-up issue. If the user's
+  request named that branch, ask before cutting it.
 
-Update the ledger. Commit the fixes; that commit is the new `<head>`.
-Re-run checks and `git diff --shortstat <base> HEAD`. If
-review grew the diff, cut first. Agree only on the evidence, never to end
-the loop.
+Bloat tripwire: before committing the fix batch, run
+`git diff --shortstat <base> HEAD` against the pre-review diff. If review fixes
+add `>= 40%` (and `> 50` lines) or `> 150` lines of behavior+test code over the
+pre-review diff, stop and ask the user whether to `narrow` or `defer` before
+committing. Update the ledger, commit the fixes (that commit is the new
+`<head>`), and re-run checks. Agree only on the evidence, never to end the loop.
 
 ## 6. Next round
 
@@ -272,7 +286,10 @@ Each seat lists its ids under `### Earlier findings` as `resolved` or
 `still open: <reason>`; a seat with no ids writes `None.` there and reviews
 only the change. A decline the seat still contests with new evidence becomes
 `disputed`. Seats raise new findings only in changed code; those go through
-steps 3-5.
+steps 3-5. In Round 2+, Opus also audits the fix diff since last round for
+**over-engineering** (disproportionate state, branches, guards, or test weight
+for the bug solved): flag any such fix as `O# · over-engineering` and recommend
+a simpler fix, `narrow`, or `defer`.
 
 ## 7. Stop and ship
 
@@ -311,10 +328,10 @@ If you update a PR body after approval, add these items under its
 
 ```markdown
 - **Verdict:** approved at `<sha>` (diff `<12-hex>`) | overridden by <user> at `<sha>` (diff `<12-hex>`)
-- **Reviewers:** gpt-6.2-sol ×<a>, claude-opus-5-5 ×<b>
+- **Reviewers:** gpt-6.1-sol ×<a>, claude-opus-5-5 ×<b>
 
 <details>
-<summary>Findings: <n> fixed, <n> declined, <n> narrowed, <n> overridden</summary>
+<summary>Findings: <n> fixed, <n> declined, <n> deferred, <n> narrowed, <n> overridden</summary>
 
 | ID | Severity | Outcome | Finding |
 |---|---|---|---|
@@ -328,8 +345,9 @@ If you update a PR body after approval, add these items under its
 is the hash you verified against the approving seats' headers, never one
 recomputed over a commit no seat reviewed. A repo whose checker has no
 `diff-hash` mode keeps the plain `` approved at `<sha>` `` shape until
-`/simianize` upgrades it. Drop `, <n> narrowed` or `, <n> overridden` when
-there is none, and the `<details>` block when no seat raised a finding.
+`/simianize` upgrades it. Drop `, <n> deferred`, `, <n> narrowed`, or
+`, <n> overridden` when there is none, and the `<details>` block when no seat
+raised a finding.
 
 Report to the user in this shape:
 
