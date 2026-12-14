@@ -43,4 +43,4 @@ Every code file stays at or under `<limit>` lines.
 
 ## Delegation
 
-Role models, `target` values, brief rules, and the `Verify` checklist live in `~/.agents/delegation.md` (and are activated for full sessions via `/simian-mode`). Any brief for delegated `implement` work must name the `tdd` skill and `docs/agents/seams.md`.
+Role models, `target` values, brief rules, and the `Verify` checklist live in `~/.agents/delegation.md` (and are activated for full sessions via `/work-mode`). Any brief for delegated `implement` work must name the `tdd` skill and `docs/agents/seams.md`.

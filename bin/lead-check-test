@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lead-check")
-SIMIAN = "<command-message>simian-mode</command-message>\n<command-name>/simian-mode</command-name>"
+WORK_MODE = "<command-message>work-mode</command-message>\n<command-name>/work-mode</command-name>"
 failures = []
 
 
@@ -50,23 +50,23 @@ def spoke(outputs, word):
 
 with tempfile.TemporaryDirectory() as tmp:
     s = Session(tmp, "plain", "fix the bug")
-    check("a session outside simian-mode stays silent", spoke(s.calls("Bash", 13), "lead-check"), [])
+    check("a session outside work-mode stays silent", spoke(s.calls("Bash", 13), "lead-check"), [])
 
-    s = Session(tmp, "lead", SIMIAN)
+    s = Session(tmp, "lead", WORK_MODE)
     check("a lead is reminded at calls 6 and 12", spoke(s.calls("Bash", 13), "hands-on"), [6, 12])
-    check("the reminder names the count", "6 hands-on calls" in Session(tmp, "lead2", SIMIAN).calls("Read", 6)[5], True)
+    check("the reminder names the count", "6 hands-on calls" in Session(tmp, "lead2", WORK_MODE).calls("Read", 6)[5], True)
 
     s = Session(tmp, "skillbody", "do the task")
-    s.prompt("Base directory for this skill: /home/x/.claude/skills/simian-mode\n\n# Simian mode", isMeta=True)
+    s.prompt("Base directory for this skill: /home/x/.claude/skills/work-mode\n\n# Work mode", isMeta=True)
     check("the loaded skill body marks a lead", spoke(s.calls("Bash", 6), "hands-on"), [6])
 
-    s = Session(tmp, "delegates", SIMIAN)
+    s = Session(tmp, "delegates", WORK_MODE)
     out = s.calls("Bash", 5) + [s.call("mcp__t3-code__delegate_task")] + s.calls("Bash", 5)
     check("a delegation restarts the count", spoke(out, "lead-check"), [])
     out = [s.call("Agent")] + s.calls("mcp__srv__x_Bash", 6)
     check("prefixed tool names count", spoke(out, "hands-on"), [7])
 
-    s = Session(tmp, "prompts", SIMIAN)
+    s = Session(tmp, "prompts", WORK_MODE)
     out = s.calls("Bash", 5)
     s.prompt("Delegated task finished: report follows")
     out += s.calls("Edit", 5)
@@ -74,16 +74,16 @@ with tempfile.TemporaryDirectory() as tmp:
     s.prompt("<system-reminder>note</system-reminder>")
     check("a system reminder does not restart it", spoke(s.calls("Grep", 1), "hands-on"), [1])
 
-    s = Session(tmp, "other-tools", SIMIAN)
+    s = Session(tmp, "other-tools", WORK_MODE)
     out = s.calls("Bash", 5) + s.calls("mcp__t3-code__pull_request_read", 3) + s.calls("ToolSearch", 2)
     check("tools that are not hands-on are not counted", spoke(out, "lead-check"), [])
     check("preview tools are hands-on", spoke(s.calls("mcp__t3-code__preview_snapshot", 1), "hands-on"), [1])
 
     s = Session(tmp, "child", "Act as the implementation sub-agent for this task. Build ticket #1.")
-    s.prompt(SIMIAN)
+    s.prompt(WORK_MODE)
     check("a sub-agent brief is never a lead", spoke(s.calls("Bash", 12), "lead-check"), [])
 
-    s = Session(tmp, "subagent-calls", SIMIAN)
+    s = Session(tmp, "subagent-calls", WORK_MODE)
     out = [s.call("Bash", agent_id="a1") for _ in range(8)] + s.calls("Bash", 5)
     check("calls made inside a subagent are ignored", spoke(out, "lead-check"), [])
 

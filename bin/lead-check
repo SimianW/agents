@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PostToolUse hook for Claude Code: keeps a lead session's context window small by delegating.
 
-Silent unless the session is a lead: a user message in its transcript ran `/simian-mode`, and
+Silent unless the session is a lead: a user message in its transcript ran `/work-mode`, and
 its first prompt is not a sub-agent brief. For a lead it prints a reminder (additionalContext,
 which only the model sees) at BLOCK hands-on calls (Bash, Read, Edit, Write, Grep, Glob,
 NotebookEdit, preview_*) since the lead's last delegation or the last new prompt, and every BLOCK
@@ -31,7 +31,7 @@ DELEGATE = re.compile(
     r"|(?:^|__)(?:delegate_task|t3_thread_send|t3_thread_launch|create_threads)$"
 )
 CHILD = re.compile(r"Act as the [\w-]+ sub-agent")
-LEAD_MARKS = ("<command-name>/simian-mode</command-name>", "skills/simian-mode\n")
+LEAD_MARKS = ("<command-name>/work-mode</command-name>", "skills/work-mode\n")
 NOT_A_PROMPT = ("<system-reminder>", "Base directory for this skill", "<local-command", "<command-name>/compact")
 
 

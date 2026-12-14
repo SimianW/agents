@@ -6,12 +6,12 @@ Global steering for Claude Code, Codex and Antigravity, shared by every machine.
 |---|---|
 | `AGENTS.md` | Claude Code through `@~/.agents/AGENTS.md` in `claude/CLAUDE.md`; Codex through the symlink `~/.codex/AGENTS.md`; Antigravity through the symlink `~/.gemini/AGENTS.md` |
 | `claude/CLAUDE.md` | Claude Code, through the symlink `~/.claude/CLAUDE.md` (single line `@~/.agents/AGENTS.md`) |
-| `delegation.md` | Disclosed shared reference for role models, `target` JSON, brief format, and `Verify` (read by `/simian-mode` and any skill or repo naming a role) |
+| `delegation.md` | Disclosed shared reference for role models, `target` JSON, brief format, and `Verify` (read by `/work-mode` and any skill or repo naming a role) |
 | `skills/<name>/` | Codex directly; Claude Code through the symlinks `~/.claude/skills/<name>`; Antigravity through the symlink `~/.gemini/config/skills` |
 | `.skill-lock.json` | the [skills CLI](https://github.com/vercel-labs/skills): where each upstream skill came from |
 | `bin/sync`, `systemd/`, `launchd/` | the timer (Linux) or launchd agent (macOS) that pulls this repo every 10 minutes |
 | `bin/session-check` | the SessionStart hook of Claude Code and Codex |
-| `bin/lead-check` | the PostToolUse hook of Claude Code: in a `/simian-mode` session it reminds the lead to delegate at its 6th hands-on call in a row |
+| `bin/lead-check` | the PostToolUse hook of Claude Code: in a `/work-mode` session it reminds the lead to delegate at its 6th hands-on call in a row |
 | `bin/check-text`, `.github/workflows/check.yml` | CI on every PR and push to `main`: skill frontmatter, skill names, `~/.agents` paths and relative links, the Claude import, and the upstream-edit list below; run `bin/check-text` before you push |
 | `bin/lead-check-test` | CI: tests `bin/lead-check` against synthetic transcripts; run it after editing the hook |
 | `machine.md` | not tracked; facts and rules for this machine only (access, local page address, tools and paths), imported by `AGENTS.md` ("This machine") |

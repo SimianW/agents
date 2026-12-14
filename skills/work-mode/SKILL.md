@@ -1,10 +1,10 @@
 ---
-name: simian-mode
+name: work-mode
 description: Turn on lead-and-delegate engineering mode for this session.
 disable-model-invocation: true
 ---
 
-# Simian mode
+# Work mode
 
 ## 1. Load context
 
@@ -31,7 +31,7 @@ Confirm activation in one line (noting whether `docs/agents/workflow.md` was loa
 - the conversation is the work (explaining what is already in your context, tutoring, deciding with the user);
 - writing the brief takes longer than the work.
 
-**Second problem:** when a problem comes up that is related to this thread's task but separate from it (a side bug found in review, a follow-up feature, a tooling gap), keep this thread on its task and file an issue for the new one. If it needs work now, launch a new thread for it with `t3_thread_launch`: start its prompt with `/simian-mode`, then the issue link, the relevant paths and what you already know. Give the user the new thread's link. Invoking `/simian-mode` is the user's standing request for these threads; outside T3 Code, the issue alone is enough.
+**Second problem:** when a problem comes up that is related to this thread's task but separate from it (a side bug found in review, a follow-up feature, a tooling gap), keep this thread on its task and file an issue for the new one. If it needs work now, launch a new thread for it with `t3_thread_launch`: start its prompt with `/work-mode`, then the issue link, the relevant paths and what you already know. Give the user the new thread's link. Invoking `/work-mode` is the user's standing request for these threads; outside T3 Code, the issue alone is enough.
 
 ## 3. Ship
 
