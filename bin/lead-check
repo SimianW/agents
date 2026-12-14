@@ -2,10 +2,9 @@
 """PostToolUse hook for Claude Code: keeps a lead session's context window small by delegating.
 
 Silent unless the session is a lead: a user message in its transcript ran `/work-mode`, and
-its first prompt is not a sub-agent brief. For a lead it prints a reminder (additionalContext,
-which only the model sees) at BLOCK hands-on calls (Bash, Read, Edit, Write, Grep, Glob,
-NotebookEdit, preview_*) since the lead's last delegation or the last new prompt, and every BLOCK
-calls after. Context size is left to Claude Code's auto-compact.
+its first prompt is not a sub-agent brief. Every BLOCK calls matching HANDS, it sends the
+lead a reminder via additionalContext. A delegation or new prompt restarts the count.
+Context size is left to Claude Code's auto-compact.
 
 It reads the transcript incrementally (only bytes added since the last call) and keeps one
 state file per session in ${XDG_STATE_HOME:-~/.local/state}/agents-lead-check/, removing files
@@ -21,11 +20,11 @@ import re
 import sys
 import time
 
-BLOCK = 6
+BLOCK = 8
 KEEP_DAYS = 14
 
 # Tool names arrive bare ("Bash") or prefixed ("mcp__server__x_Bash", "mcp__t3-code__delegate_task").
-HANDS = re.compile(r"(?:^|_)(?:Bash|Read|Edit|Write|Grep|Glob|NotebookEdit)$|(?:^|__)preview_\w+$")
+HANDS = re.compile(r"(?:^|_)(?:Bash|Edit|Write|NotebookEdit)$|(?:^|__)preview_\w+$")
 DELEGATE = re.compile(
     r"(?:^|_)(?:Agent|Task|SendMessage|Workflow)$"
     r"|(?:^|__)(?:delegate_task|t3_thread_send|t3_thread_launch|create_threads)$"
@@ -120,7 +119,7 @@ def main():
         if st["lead"] and not st["child"]:
             if HANDS.search(tool) and st["count"] >= BLOCK and st["count"] % BLOCK == 0:
                 out.append(
-                    f"lead-check: {st['count']} hands-on calls since your last delegation. "
+                    f"lead-check: {st['count']} hands-on calls in this block. "
                     "If one or two more calls finish this block, finish it. Otherwise hand the rest to a "
                     "delegate now: brief it with what you have found so far, and keep only its report in this thread."
                 )

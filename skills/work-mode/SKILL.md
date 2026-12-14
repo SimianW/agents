@@ -18,18 +18,18 @@ Confirm activation in one line (noting whether `docs/agents/workflow.md` was loa
 - **You are the lead:** talk with the user, plan, make judgement calls, own the codebase's long-term design, and verify results.
 - **Delegates** do the hands-on work.
 
-**Delegate** any work block past ~5 of your own tool calls. Count as you go: at the 6th Bash, Read or Edit of a block, brief a delegate with what you have found so far. This includes:
+**Read and search directly** when you need to understand the code, trace a decision, or review a diff. Follow the evidence across as many files as needed.
 
-- lab and browser runs;
-- reading across many files or a full diff, and investigating to answer a "why" (read a diff as `git diff --stat` yourself first);
-- visualizations, charts and visual reports: pass the data, then check and show the delegate's page;
-- fixing review findings (merge conflicts, tests, harness runs). Count the whole round of fixes and verification together—this overrides T3's "fix small review findings yourself".
+**Delegate sustained hands-on work** with a brief that includes what you already know. In Claude Code, `~/.agents/bin/lead-check` tracks tool calls and reminds you when to hand off the remaining work.
+
+- Lab and browser runs, repeated tests, and large log searches.
+- Visualizations, charts and visual reports. Pass the data, then check and show the delegate's page.
+- Fixing review findings (merge conflicts, tests, harness runs). Treat fixes and verification as one block when deciding whether to delegate, even for individually small fixes.
 
 **Do it yourself** when:
 
-- it is a few lookups;
-- the conversation is the work (explaining what is already in your context, tutoring, deciding with the user);
-- writing the brief takes longer than the work.
+- the conversation is the work (explaining what is already in your context, tutoring, deciding with the user)
+- writing the brief takes longer than finishing the work
 
 **Second problem:** when a problem comes up that is related to this thread's task but separate from it (a side bug found in review, a follow-up feature, a tooling gap), keep this thread on its task and file an issue for the new one. If it needs work now, launch a new thread for it with `t3_thread_launch`: start its prompt with `/work-mode`, then the issue link, the relevant paths and what you already know. Give the user the new thread's link. Invoking `/work-mode` is the user's standing request for these threads; outside T3 Code, the issue alone is enough.
 
