@@ -1,6 +1,6 @@
 # pstack in Claude Code
 
-pstack skills use Cursor names. In Claude Code, read this file once per session, then map each Cursor name in a skill with the tables below. `<pstack>` means the folder that holds `skills/` and `docs/`. If a Cursor field has no row, drop it and say so. Never pass a field or value the tool schema rejects.
+pstack skills use Cursor names. In Claude Code, read this file once per session, then map each Cursor name in a skill with the tables below. `<pstack>` means the folder that holds `skills/` and `docs/`. If a Cursor field has no row, drop it and say so. Never pass a field or value the tool schema rejects. When running inside T3 Code, also read [t3-code.md](t3-code.md), which overrides this file for multi-provider orchestration, PR watching, visuals, and unified model entries.
 
 ## Tools
 
@@ -37,6 +37,7 @@ pstack skills use Cursor names. In Claude Code, read this file once per session,
 | `auto` or `inherit-parent` | Omit `model`. |
 | The `pstack-models.mdc` rule, `~/.cursor/rules/pstack-models.mdc` | `~/.claude/rules/pstack-models.md`. Claude Code loads it into every new session, so its role lines are already in context. If they are not, read the file. If the file or the role's line is missing, use the skill's default slug. |
 | A role value `<model> <effort>`, such as `opus high` | `model: "opus"` and `effort: "high"`. |
+| A T3-formatted role value `<provider>/<model> <opt>=<val>` (outside T3 Code) | For `claudeAgent/claude-<family>-* effort=<e>`, map to `model: "<family>"` and `effort: "<e>"` (drop `fastMode`). For any other provider prefix (`codex/`, `antigravity/`, etc.), omit `model` so the agent runs on the session model, and say so. |
 
 ## setup-pstack
 

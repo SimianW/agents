@@ -1,6 +1,6 @@
 # Shared Poteto skills
 
-Claude Code, Codex and Antigravity share one pstack distribution. Open a new conversation after sync. Invoke `/poteto-mode` in Claude Code, `$poteto-mode` in Codex or ask Antigravity to read `~/.agents/skills/poteto-mode/SKILL.md`. No separate plugin install. Claude model choices from `/setup-pstack` live in `claude/rules/` and reach every machine through sync. Other hosts use the available session tools. See [upstream guide](PSTACK.md) and [Claude adapter](docs/harness/claude-code.md).
+Claude Code, Codex and Antigravity share one pstack distribution. Open a new conversation after sync. Invoke `/poteto-mode` in Claude Code, `$poteto-mode` in Codex or ask Antigravity to read `~/.agents/skills/poteto-mode/SKILL.md`. No separate plugin install. Unified model choices from `/setup-pstack` live in `claude/rules/pstack-models.md` and reach every machine through sync. Inside T3 Code, all hosts layer [the T3 Code adapter](docs/harness/t3-code.md) on top of their host rules. See [upstream guide](PSTACK.md) and [Claude adapter](docs/harness/claude-code.md).
 
 ## Source and recovery
 
@@ -12,7 +12,8 @@ The [previous profile](archive/simian/) is outside discovery. Existing lead hook
 |---|---|
 | `AGENTS.md` | Claude Code through `@~/.agents/AGENTS.md` in `claude/CLAUDE.md`; Codex through the symlink `~/.codex/AGENTS.md`; Antigravity through the symlink `~/.gemini/AGENTS.md` |
 | `claude/CLAUDE.md` | Claude Code, through the symlink `~/.claude/CLAUDE.md` (single line `@~/.agents/AGENTS.md`) |
-| `claude/rules/` | Claude Code, through the symlink `~/.claude/rules`; holds `pstack-models.md`, the model choices `/setup-pstack` writes for every machine |
+| `claude/rules/` | Claude Code, through the symlink `~/.claude/rules` (and read on demand by Codex and Antigravity in T3 Code); holds `pstack-models.md`, the unified model choices `/setup-pstack` writes for every machine |
+| `docs/harness/` | host and T3 Code adapters (`claude-code.md`, `t3-code.md`) layered over upstream skills |
 | `skills/<name>/` | Codex directly; Claude Code through the symlinks `~/.claude/skills/<name>`; Antigravity through the symlink `~/.gemini/config/skills` |
 | `bin/sync`, `systemd/`, `launchd/` | the timer (Linux) or launchd agent (macOS) that pulls this repo every 10 minutes |
 | `bin/session-check` | the SessionStart hook of Claude Code and Codex |
