@@ -59,6 +59,10 @@ with tempfile.TemporaryDirectory() as tmp:
     check("one reminder per block", spoke(out, "hands-on"), [BLOCK, 2 * BLOCK])
     check("the reminder names the count", f"{BLOCK} hands-on calls" in out[BLOCK - 1], True)
 
+    check("each reminder asks for a new decision", spoke(out, "Reassess"), [BLOCK, 2 * BLOCK])
+    check("a coupled change may stay with the lead", "Keep coupled work" in out[BLOCK - 1], True)
+    check("no automatic handoff", spoke(out, "hand the rest"), [])
+
     s = Session(tmp, "reading", WORK_MODE)
     reads = ["Read", "Grep", "Glob", "mcp__srv__x_Read", "mcp__srv__Grep", "mcp__srv__Glob"]
     out = [s.call(tool) for tool in reads * 3]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PostToolUse hook for Claude Code: keeps a lead session's context window small by delegating.
+"""PostToolUse hook for Claude Code: reminds the lead to reassess delegation.
 
 Silent unless the session is a lead: a user message in its transcript ran `/work-mode`, and
 its first prompt is not a sub-agent brief. Every BLOCK calls matching HANDS, it sends the
@@ -120,8 +120,8 @@ def main():
             if HANDS.search(tool) and st["count"] >= BLOCK and st["count"] % BLOCK == 0:
                 out.append(
                     f"lead-check: {st['count']} hands-on calls in this block. "
-                    "If one or two more calls finish this block, finish it. Otherwise hand the rest to a "
-                    "delegate now: brief it with what you have found so far, and keep only its report in this thread."
+                    "Reassess the remaining work. Keep coupled work and its tests together. "
+                    "Delegate an independent outcome if the handoff helps, or continue here."
                 )
         fh.seek(0)
         fh.truncate()
