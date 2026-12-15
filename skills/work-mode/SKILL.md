@@ -22,7 +22,7 @@ Confirm activation in one line (noting whether `docs/agents/workflow.md` was loa
 
 **Delegate an independently verifiable outcome** when it saves time, isolates noisy output, or gives you an independent check. In Claude Code, `~/.agents/bin/lead-check` reminds you to reassess. The count alone never requires a handoff.
 
-- For implementation, split by user-visible behavior. Give one owner the changes across layers and the tests for that behavior. For example, a retry preview includes the query, API, and checks that previewing causes no writes.
+- For implementation, split by user-visible behavior. Give one owner the changes across layers and the tests for that behavior. For example, one owner can deliver CSV export from query to download, including tests of the exported rows.
 - Settle shared interfaces first. Name the writable paths and dependencies in each brief. Run slices in parallel only when neither depends on the other and their edits do not overlap. Verify the integrated result yourself.
 - Good standalone assignments include lab or browser runs, large log searches, and independent regression checks. For visual reports, pass the data, then check and show the result. Keep a review fix and its verification together.
 
