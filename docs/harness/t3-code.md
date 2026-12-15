@@ -50,8 +50,25 @@ Children receive only `task`—no parent conversation history and no parent-acti
 
 ### Child rules (enforced by T3 Code)
 
-1. **Children are leaves by default:** a delegated child does the work itself and starts no subagents unless its kickoff explicitly authorizes them. When a playbook requires a child to spawn subagents (such as an `autopilot-full` PR owner running Comment Sicko, trail reviewers, or verifiers), state that permission and the allowed subagent roles explicitly in its brief.
+1. **Children are leaves by default.** Only explicit permission in the incoming kickoff allows a child to delegate. Reading this adapter or a playbook grants no permission.
 2. **Children never watch PRs:** T3 forbids `watch_pull_request` on delegated children, even if the brief mentions babysitting. A child ends PR work with the final line `PR <full URL>, head <SHA>, checks and reviews <state>` and reports waits back to the parent thread. The parent thread owns `watch_pull_request` for every PR and dispatches follow-up work when woken.
+
+### Before sending a Poteto kickoff
+
+Classify the assignment by responsibility, including for native subagents. When handing off a whole playbook, automatically include the authorization below in the owner's initial task. Select only roles required for this scope. Respect user limits and any narrower incoming permission.
+
+| Assignment | Roles the owner may need |
+|---|---|
+| Feature owner | Implementation, or Arena runners and cross-judge for competing designs |
+| Refactoring owner | Mechanical edits and verification |
+| Complex bug-fix owner | Investigation, implementation and verification |
+| Autopilot PR owner | Implementation, Comment Sicko, trail reviewers and verifiers |
+
+After the worker instructions, fill in this sentence before dispatch. Never send placeholders.
+
+> You are authorized to start direct subagents only for [specific roles and work]. Follow the playbook's delegation steps for those roles. Each subagent must do its own work and may not delegate further.
+
+An individual implementation assignment, Swarm worker, Arena runner, reviewer or standalone test is a leaf, even within a feature. Omit the authorization for leaves. Never pass it down from an owner to its workers. If a required role falls outside the kickoff, report it to the parent for separate dispatch.
 
 ## 3. Unified model configuration and `/setup-pstack`
 
