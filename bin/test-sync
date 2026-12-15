@@ -1,0 +1,29 @@
+#!/bin/sh
+# Isolate link migration from real home directories and the network.
+set -eu
+cd "$(dirname "$0")/.."
+home=$(mktemp -d)
+trap 'rm -rf "$home"' EXIT
+export HOME="$home"
+git init -q --bare "$home/origin"
+git clone -q "$home/origin" "$home/.agents"
+a=$home/.agents
+l=$home/.claude/skills
+mkdir -p "$a/skills/work-mode/scripts" "$a/skills/poteto-mode" "$a/agents" "$l" "$home/.claude/agents"
+touch "$a/AGENTS.md" "$a/skills/poteto-mode/SKILL.md" "$a/agents/poteto-agent.md" "$a/agents/comment-sicko.md"
+git -C "$a" add .
+git -C "$a" -c user.email=test@example.org -c user.name=test commit -qm fixture
+git -C "$a" push -qu origin HEAD
+ln -s ../../.agents/skills/work-mode "$l/work-mode"
+ln -s /missing/external "$l/custom"
+echo keep > "$home/.claude/agents/comment-sicko.md"
+sh bin/sync
+sh bin/sync
+test ! -L "$l/work-mode"
+test -L "$l/custom"
+test "$l/poteto-mode" -ef "$a/skills/poteto-mode"
+test "$home/.gemini/config/skills" -ef "$a/skills"
+test "$home/.claude/agents/poteto-agent.md" -ef "$a/agents/poteto-agent.md"
+test "$(cat "$home/.claude/agents/comment-sicko.md")" = keep
+test -z "$(python3 bin/lead-check < /dev/null)"
+echo 'sync migration and repeat run OK'

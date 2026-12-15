@@ -7,13 +7,24 @@ L="$HOME/.claude/skills"
 git -C "$A" pull --ff-only --quiet
 mkdir -p "$L"
 for d in "$A"/skills/*/; do
+  [ -f "$d/SKILL.md" ] || continue
   n=$(basename "$d")
   [ -e "$L/$n" ] || [ -L "$L/$n" ] || ln -s "../../.agents/skills/$n" "$L/$n"
 done
 # Drop links to skills that were removed from the repo.
 for l in "$L"/*; do
-  if [ -L "$l" ] && [ ! -e "$l" ]; then
+  if [ -L "$l" ] && [ ! -f "$l/SKILL.md" ]; then
     case "$(readlink "$l")" in ../../.agents/skills/*) rm "$l" ;; esac
+  fi
+done
+mkdir -p "$HOME/.claude/agents"
+for file in "$A"/agents/*.md; do
+  name=$(basename "$file")
+  link="$HOME/.claude/agents/$name"
+  if [ ! -e "$link" ] && [ ! -L "$link" ]; then
+    ln -s "../../.agents/agents/$name" "$link"
+  elif [ ! "$link" -ef "$file" ]; then
+    echo "agents-sync: $link already exists, leaving it alone" >&2
   fi
 done
 # Antigravity reads global rules from ~/.gemini/AGENTS.md and skills from ~/.gemini/config/skills.

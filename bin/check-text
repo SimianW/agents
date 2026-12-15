@@ -10,12 +10,8 @@ Checks (one failure line each, exit 1 on any):
                and allowed by name; `<placeholder>` paths are skipped, globs must match).
   link         every relative Markdown link resolves (file and, for #anchors, heading).
   import       claude/CLAUDE.md imports `@~/.agents/AGENTS.md`.
-  upstream     README's list of locally edited upstream skills is a subset of .skill-lock.json,
-               and each listed skill is a folder in skills/.
-
-Text = every tracked *.md file; skills = every tracked skills/<name>/SKILL.md (untracked but not
-ignored files count too, so machine-local skills listed in .git/info/exclude are skipped). Skill templates that simianize copies into other repos are
-payloads: their relative links point into the target repo, so `link` skips them.
+  upstream     active skill inventory matches the pinned pstack snapshot.
+Archived skills and upstream guides are not active steering instructions.
 Stdlib only. Usage: bin/check-text [repo-root]  (default: this script's parent's parent).
 """
 import glob
@@ -27,9 +23,6 @@ import sys
 
 ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), ".."))
 GITIGNORED_ALLOWED = {"machine.md"}
-# simianize templates copied into other repos: relative links resolve there, not here.
-PAYLOAD_GLOBS = ["skills/simianize/*.md"]
-PAYLOAD_KEEP = {"skills/simianize/SKILL.md", "skills/simianize/AUDIT-EXISTING.md"}
 DESC_MAX = 1024
 
 errors = []
@@ -66,10 +59,6 @@ def skill_folders():
         if len(parts) >= 3:
             out[parts[1]] = out.get(parts[1], False) or (len(parts) == 3 and parts[2] == "SKILL.md")
     return out
-
-
-def is_payload(path):
-    return path not in PAYLOAD_KEEP and any(glob.fnmatch.fnmatch(path, g) for g in PAYLOAD_GLOBS)
 
 
 # ---------- frontmatter ----------
@@ -167,6 +156,10 @@ VERB = re.compile(r"\b(?:run|runs|consult|invoke|load|loads|activate)\s+(?:the\s
 NOT_SKILLS = {"hooks", "help", "clear", "config", "fast", "model", "compact", "skills", "tmp"}
 
 
+# Upstream references these external Cursor features and optional plugins.
+EXTERNAL = {"loop", "create-skill", "visualize", "deslop", "orchestrate"}
+
+
 def check_skill_refs(files, skills):
     for path in files:
         with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
@@ -175,7 +168,7 @@ def check_skill_refs(files, skills):
             for pat in [SLASH, VERB] + NAMED:
                 for m in pat.finditer(line):
                     name = m.group(1)
-                    if name in NOT_SKILLS or name in skills:
+                    if name in NOT_SKILLS or name in skills or (path.startswith("skills/") and name in EXTERNAL):
                         continue
                     fail("skill-ref", f"{path}:{n}", f"names skill `{name}`, but skills/{name}/ does not exist")
 
@@ -227,8 +220,6 @@ def anchors(md_path):
 
 def check_links(files):
     for path in files:
-        if is_payload(path):
-            continue
         full = os.path.join(ROOT, path)
         with open(full, encoding="utf-8") as fh:
             text = fh.read()
@@ -257,32 +248,16 @@ def check_claude_import():
 
 
 def check_upstream_list(skills):
-    with open(os.path.join(ROOT, ".skill-lock.json"), encoding="utf-8") as fh:
-        locked = set(json.load(fh).get("skills", {}))
-    with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:
-        text = fh.read()
-    m = re.search(r"^## Upstream skills\n(.*?)(?=^## |\Z)", text, re.S | re.M)
-    if not m:
-        fail("upstream", "README.md", "no `## Upstream skills` section")
-        return
-    listed = []
-    for n, line in enumerate(m.group(1).split("\n")):
-        if line.startswith("- "):
-            head = line.split("(upstream", 1)[0].split(":", 1)[0]
-            listed += re.findall(r"`([a-z0-9-]+)`", head)
-    if not listed:
-        fail("upstream", "README.md", "no locally edited upstream skills listed under `## Upstream skills`")
-    for name in listed:
-        if name not in locked:
-            fail("upstream", "README.md", f"lists `{name}` as a locally edited upstream skill, but .skill-lock.json has no `{name}`")
-        if name not in skills:
-            fail("upstream", "README.md", f"lists `{name}` as a locally edited upstream skill, but skills/{name}/ does not exist")
+    with open(os.path.join(ROOT, "pstack.json"), encoding="utf-8") as fh:
+        expected = set(json.load(fh)["skills"])
+    if skills != expected:
+        fail("upstream", "skills", f"missing {sorted(expected-skills)}, extra {sorted(skills-expected)}")
 
 
 def main():
     folders = skill_folders()
     skills = {f for f, has in folders.items() if has}
-    files = tracked_md()
+    files = [f for f in tracked_md() if not f.startswith(("archive/", "docs/", "PSTACK.md"))]
     check_frontmatter(folders)
     check_skill_refs(files, skills)
     check_agents_paths(files)

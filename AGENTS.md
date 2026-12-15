@@ -37,5 +37,7 @@ Call `t3_thread_update` (`action: "regenerate_title"`) only when the topic clear
 ## Pointers
 
 - **Steering files (`~/.agents`):** before editing `~/.agents` or running the `skills` CLI, read `~/.agents/README.md`. Commit and push every edit to `~/.agents` in the same task (`machine.md` is git-ignored and stays local).
-- **Delegation:** before starting a subagent for a named role (`Build`, `Build-light`, `Hunt`, `Drive`, `Chore`), read `~/.agents/delegation.md`.
-- **Reviews:** if you skip `review-loop` on a change near its default triggers, say so in one line.
+
+## Poteto
+
+When asked for Poteto mode, read [poteto-mode](skills/poteto-mode/SKILL.md) and use the playbook for the task. Resolve pstack paths under `~/.agents` even through skill symlinks. Use the host's available tools, permissions and model list. In Codex and Antigravity use native delegation when available, passing the [worker brief](skills/poteto-mode/worker.md) and [agent instructions](agents/poteto-agent.md). Report unsupported steps. Cursor model IDs and settings do not configure these hosts. Keep model choices session-local there unless the user requests persistent configuration. A skill grants no extra permissions.
