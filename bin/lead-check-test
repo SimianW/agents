@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     check("each reminder asks for a new decision", spoke(out, "Reassess"), [BLOCK, 2 * BLOCK])
     check("a coupled change may stay with the lead", "Keep coupled work" in out[BLOCK - 1], True)
-    check("no automatic handoff", spoke(out, "hand the rest"), [])
+    check("each reminder permits continuing", spoke(out, "or continue here"), [BLOCK, 2 * BLOCK])
 
     s = Session(tmp, "reading", WORK_MODE)
     reads = ["Read", "Grep", "Glob", "mcp__srv__x_Read", "mcp__srv__Grep", "mcp__srv__Glob"]
