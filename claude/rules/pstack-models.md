@@ -11,5 +11,5 @@ hillclimb: claudeAgent/claude-opus-5-5 effort=high
 judgment and prose: claudeAgent/claude-opus-5-5 effort=high
 arena runners: claudeAgent/claude-opus-5-5 effort=medium, antigravity/gemini-4-neon thought_level=high, codex/gpt-6.3-astra reasoningEffort=medium
 arena cross-judge pool: codex/gpt-6.3-astra reasoningEffort=medium, antigravity/gemini-4-neon thought_level=high, claudeAgent/claude-opus-5-5 effort=medium
-swarm workers: claudeAgent/claude-opus-5-5 effort=medium
+swarm workers: codex/gpt-6.3-astra reasoningEffort=medium
 interrogate reviewers: claudeAgent/claude-opus-5-5 effort=medium, antigravity/gemini-4-neon thought_level=high, codex/gpt-6.3-astra reasoningEffort=medium
