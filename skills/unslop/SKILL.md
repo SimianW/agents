@@ -8,6 +8,18 @@ disable-model-invocation: true
 
 Edit text to remove AI patterns. Scan for the patterns below, then rewrite. Preserve meaning and match the intended tone.
 
+## Scope
+
+Choose the format that helps the reader understand the answer fastest. Apply Unslop only to the words and sentences within that format. Preserve headings, lists, tables, diagrams, charts, and interactive elements. Keep useful detail even when a shorter answer is possible.
+
+## Visuals in T3 Code
+
+Use inline visuals proactively when they save the reader work. Show trends in a chart, trace a request through a diagram, or put two designs side by side. Add controls when the reader can learn faster by changing an input or switching between scenarios.
+
+For an inline visual, check self-contained HTML with `html_preview`, then display it with `html_render`. State the takeaway once. Leave the details in the visual unless the reader needs more context. When a sentence or list is faster to read, use it.
+
+## Editing rules
+
 Rule numbers are stable ids that other skills cite. A removed rule leaves a gap.
 
 3. No trailing "-ing" phrases that add no fact ("highlighting...", "ensuring...").
