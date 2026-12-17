@@ -157,7 +157,7 @@ NOT_SKILLS = {"hooks", "help", "clear", "config", "fast", "model", "compact", "s
 
 
 # Upstream references these external Cursor features and optional plugins.
-EXTERNAL = {"loop", "create-skill", "visualize", "deslop", "orchestrate"}
+EXTERNAL = {"loop", "create-skill", "visualize", "orchestrate"}
 
 
 def check_skill_refs(files, skills):

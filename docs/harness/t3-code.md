@@ -105,7 +105,7 @@ An individual implementation assignment, Swarm worker, Arena runner, reviewer or
   - T3's built-in preview browser cannot load Chrome extensions; extension repos still use their project-local `verify-*` skill or Playwright harness.
 - **Charts, diagrams, and mockups (`ketchup`, `benchmark-checklist`, `/visualize`):** pass self-contained HTML to `html_preview`, then `html_render` inline. Never start a local server for inline display. If the user asks for an image file to post or send elsewhere, save a `.png` file and return its path instead of `html_render`.
 - **Mobile simulators:** use `device_list`, `device_open`, `device_screenshot`, and `device_close`.
-- **Missing `cursor-team-kit` (`deslop`, `control-cli`):** review the branch diff yourself to strip AI slop before committing; drive CLIs and TUIs through shell/PTY harnesses.
+- **Bundled `deslop`, missing `control-cli`:** `deslop` is installed locally at `~/.agents/skills/deslop/SKILL.md`; run it on the branch diff before committing instead of treating it as missing. Drive CLIs and TUIs through shell/PTY harnesses.
 
 ## 6. Scheduling, webhooks, and secrets
 
