@@ -2,3 +2,7 @@
 machine.md
 .DS_Store
 __pycache__/
+
+# Local skills managed by Ardia
+/skills/ardia/
+/skills/cua-driver/
