@@ -9,11 +9,11 @@ When `orchestrator_capabilities` or `delegate_task` is available, read [the T3 C
 ## Outside T3 Code
 
 - Use the host's available tools, permissions and model list.
-- In Claude Code, read [the Claude Code adapter](claude-code.md).
 - In Codex and Antigravity, use native delegation when available and pass the [worker brief](../../skills/poteto-mode/worker.md) and [agent instructions](../../agents/poteto-agent.md). Keep model choices session-local unless the user requests persistent configuration.
 
 ## Every host
 
+- In Claude Code, read [the Claude Code adapter](claude-code.md), inside T3 Code or not.
 - Report unsupported steps.
 - Cursor model IDs and settings do not configure these hosts.
 - A skill grants no extra permissions.
