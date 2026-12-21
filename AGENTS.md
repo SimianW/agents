@@ -32,7 +32,7 @@ Serve locally generated pages at `http://<host>:<port>/<path>` bound to `<bind>`
 
 ## Thread titles
 
-Call `t3_thread_update` (`action: "regenerate_title"`) only when the topic clearly shifts and the title no longer fits, batched with another tool call—never as a standalone turn.
+Call `t3_thread_update` (`action: "regenerate_title"`) when the topic clearly shifts and the title no longer fits, batched with another tool call—never as a standalone turn.
 
 ## Pointers
 
