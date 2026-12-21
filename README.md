@@ -13,7 +13,7 @@ The [previous profile](archive/simian/) is outside discovery. Existing lead hook
 | `AGENTS.md` | Claude Code through `@~/.agents/AGENTS.md` in `claude/CLAUDE.md`; Codex through the symlink `~/.codex/AGENTS.md`; Antigravity through the symlink `~/.gemini/AGENTS.md` |
 | `claude/CLAUDE.md` | Claude Code, through the symlink `~/.claude/CLAUDE.md` (single line `@~/.agents/AGENTS.md`) |
 | `claude/rules/` | Claude Code, through the symlink `~/.claude/rules` (and read on demand by Codex and Antigravity in T3 Code); holds `pstack-models.md`, the unified model choices `/setup-pstack` writes for every machine |
-| `docs/harness/` | host and T3 Code adapters (`claude-code.md`, `t3-code.md`) layered over upstream skills |
+| `docs/harness/` | `README.md`, the Poteto entry point `AGENTS.md` names, and the host and T3 Code adapters it routes to (`claude-code.md`, `t3-code.md`), layered over upstream skills |
 | `skills/<name>/` | Codex directly; Claude Code through the symlinks `~/.claude/skills/<name>`; Antigravity through the symlink `~/.gemini/config/skills` |
 | `bin/sync`, `systemd/`, `launchd/` | the timer (Linux) or launchd agent (macOS) that pulls this repo every 10 minutes |
 | `bin/session-check` | the SessionStart hook of Claude Code and Codex |
