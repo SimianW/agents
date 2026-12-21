@@ -4,12 +4,12 @@
 # Standalone Claude Code (outside T3 Code): strip claudeAgent/ (map to opus/fable/sonnet/haiku + effort) and omit model for non-Claude providers.
 # defaults: 3
 # budget: medium (high)
-feature, refactoring: claudeAgent/claude-opus-5-5 effort=high
-bug-fix: claudeAgent/claude-opus-5-5 effort=high
-perf-issue: claudeAgent/claude-opus-5-5 effort=high
-hillclimb: claudeAgent/claude-opus-5-5 effort=high
-judgment and prose: claudeAgent/claude-opus-5-5 effort=high
-arena runners: claudeAgent/claude-opus-5-5 effort=medium, antigravity/gemini-4-neon thought_level=high, codex/gpt-6.3-astra reasoningEffort=medium
-arena cross-judge pool: codex/gpt-6.3-astra reasoningEffort=medium, antigravity/gemini-4-neon thought_level=high, claudeAgent/claude-opus-5-5 effort=medium
+feature, refactoring: claudeAgent/claude-opus-5-6 effort=high
+bug-fix: claudeAgent/claude-opus-5-6 effort=high
+perf-issue: claudeAgent/claude-opus-5-6 effort=high
+hillclimb: claudeAgent/claude-opus-5-6 effort=high
+judgment and prose: claudeAgent/claude-opus-5-6 effort=high
+arena runners: claudeAgent/claude-opus-5-6 effort=medium, antigravity/gemini-4-neon thought_level=high, codex/gpt-6.3-astra reasoningEffort=medium
+arena cross-judge pool: codex/gpt-6.3-astra reasoningEffort=medium, antigravity/gemini-4-neon thought_level=high, claudeAgent/claude-opus-5-6 effort=medium
 swarm workers: codex/gpt-6.3-astra reasoningEffort=medium
-interrogate reviewers: claudeAgent/claude-opus-5-5 effort=medium, antigravity/gemini-4-neon thought_level=high, codex/gpt-6.3-astra reasoningEffort=medium
+interrogate reviewers: claudeAgent/claude-opus-5-6 effort=medium, antigravity/gemini-4-neon thought_level=high, codex/gpt-6.3-astra reasoningEffort=medium
