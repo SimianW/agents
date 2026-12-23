@@ -48,9 +48,9 @@ Body: a one-minute briefing in this shape. Drop `Scope` and `Tradeoffs` when emp
 
 ## Before and after pictures
 
-Every visible change shows its **before** and **after** side by side under `What changed`, in the same state, theme and width, each with a one-line caption in the user's words.
+Every visible change shows its **before** and **after** together under `What changed`, in the same state, theme and width, each with a one-line caption in the user's words. Put wide screens one above the other, so details stay readable.
 
-1. **Real screenshots** of the running product, one at the base commit and one at the PR head. Motion or interaction gets a short recording instead.
+1. **Real screenshots** of the running product, one at the base commit and one at the PR head. Motion or interaction gets a short recording instead. Crop to the part that matters, which also removes sidebars and titles, and outline a small change (red before, green after).
 2. **A screen sketch**, only when the product cannot be captured. Label it `Sketch` and give the reason under **Not verified**. Draw both screens in one image: grey bars for content, color only on the part that changed (red dashed for what is lost or wrong, green for what is new). Save it as a PNG on an opaque background, so it reads in GitHub's light and dark themes.
 
 Look at every image before attaching it.
@@ -68,7 +68,7 @@ Every PR has one diagram under `What changed` that explains the change itself: w
 - Show old and new in one diagram. Mark each removed step `−` and each added one `+`, with red and green as well where Mermaid allows it.
 - Draw only the changed parts and their direct neighbors, about 10 boxes or messages at most. A PR with separate changes gets one small diagram for each.
 - Take every step from the code, a test or a run, and use the names a reader finds in the diff.
-- Open the PR on GitHub and look at the rendered diagram: broken Mermaid shows as an error box.
+- Open the PR on GitHub, scroll to the diagram and look at it: GitHub draws it only on screen, and broken Mermaid shows as an error box.
 
 ## Evidence
 
