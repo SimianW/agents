@@ -7,7 +7,7 @@ description: "Use when opening a PR, or writing or updating a PR title or body."
 
 Title: `type(scope): subject`, naming a real symbol when one carries the change.
 
-Body: a one-minute briefing in this shape. Drop `Scope` and `Tradeoffs` when empty; every other heading stays. Keep it under 40 lines, not counting images and folded `<details>`.
+Body: a one-minute briefing in this shape. Drop `Scope` and `Tradeoffs` when empty; every other heading stays. Keep it under 40 lines, not counting images, diagrams and folded `<details>`.
 
 ```markdown
 ## Why
@@ -18,7 +18,9 @@ Body: a one-minute briefing in this shape. Drop `Scope` and `Tradeoffs` when emp
 
 <the change, in behavior first>
 
-<visible change: the screen sketch>
+<visible change: the before and after pictures>
+
+<the change diagram>
 
 ## Scope
 
@@ -44,21 +46,35 @@ Body: a one-minute briefing in this shape. Drop `Scope` and `Tradeoffs` when emp
 <one-way only: what a revert cannot undo, and what guards it>
 ```
 
-## Screen sketch
+## Before and after pictures
 
-Every visible change gets a **screen sketch** under `What changed`: a simplified before and after of the screen, side by side, that shows where the feature sits and what moved.
+Every visible change shows its **before** and **after** side by side under `What changed`, in the same state, theme and width, each with a one-line caption in the user's words.
 
-- Draw both sides at the same size and layout, with grey bars for content and only the changed part in color: red dashed for what is lost or wrong, green for what is new.
-- Put a one-line caption under each side, in the user's words.
-- Draw it as HTML or SVG, save a PNG on an opaque background so it reads in GitHub's light and dark themes, look at the PNG, then attach it like a screenshot.
+1. **Real screenshots** of the running product, one at the base commit and one at the PR head. Motion or interaction gets a short recording instead.
+2. **A screen sketch**, only when the product cannot be captured. Label it `Sketch` and give the reason under **Not verified**. Draw both screens in one image: grey bars for content, color only on the part that changed (red dashed for what is lost or wrong, green for what is new). Save it as a PNG on an opaque background, so it reads in GitHub's light and dark themes.
 
-The sketch explains the change; the screenshots under `Evidence` prove it. A visible change needs both.
+Look at every image before attaching it.
+
+## Change diagram
+
+Every PR has one diagram under `What changed` that explains the change itself: what now happens differently inside, which the pictures of the screen cannot show. Pick the kind by what changed:
+
+| What changed | Mermaid diagram |
+|---|---|
+| Who tells whom, or in what order | `sequenceDiagram`, with a `Before` and an `After` block; the default |
+| What you get depends on what happened earlier | `stateDiagram-v2` |
+| Which code calls or owns which | `flowchart` |
+
+- Show old and new in one diagram. Mark each removed step `−` and each added one `+`, with red and green as well where Mermaid allows it.
+- Draw only the changed parts and their direct neighbors, about 10 boxes or messages at most. A PR with separate changes gets one small diagram for each.
+- Take every step from the code, a test or a run, and use the names a reader finds in the diff.
+- Open the PR on GitHub and look at the rendered diagram: broken Mermaid shows as an error box.
 
 ## Evidence
 
 **Before** and **After** are one check run twice, so the pair shows the change and nothing else. Give the command and the lines of output that decide it. New behavior has no before: write `new`.
 
-- **Visible UI:** embed a real screenshot of the running UI, before and after, in the same state, theme and width. Motion or interaction gets a short recording. When no capture is possible, say why under **Not verified**.
+- **Visible UI:** real screenshots under `What changed` count as the before and after; point to them.
 - **Bug fix:** name the test or repro that fails before and passes after.
 - **Existing tests modified/removed:** list every assertion loosened, changed or deleted. A reviewer reads an unlisted one as a weakened test.
 - **Not verified:** name the concrete gaps (a browser, production config, load, concurrency).
