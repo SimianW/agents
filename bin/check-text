@@ -10,7 +10,7 @@ Checks (one failure line each, exit 1 on any):
                and allowed by name; `<placeholder>` paths are skipped, globs must match).
   link         every relative Markdown link resolves (file and, for #anchors, heading).
   import       claude/CLAUDE.md imports `@~/.agents/AGENTS.md`.
-  upstream     active skill inventory matches the pinned pstack snapshot.
+  upstream     active skill inventory matches the pinned pstack snapshot plus our `local` skills.
 Archived skills and upstream guides are not active steering instructions.
 Stdlib only. Usage: bin/check-text [repo-root]  (default: this script's parent's parent).
 """
@@ -249,7 +249,8 @@ def check_claude_import():
 
 def check_upstream_list(skills):
     with open(os.path.join(ROOT, "pstack.json"), encoding="utf-8") as fh:
-        expected = set(json.load(fh)["skills"])
+        manifest = json.load(fh)
+    expected = set(manifest["skills"]) | set(manifest["local"])
     if skills != expected:
         fail("upstream", "skills", f"missing {sorted(expected-skills)}, extra {sorted(skills-expected)}")
 

@@ -2,6 +2,9 @@
   "source": "cursor/plugins",
   "revision": "7ec19946f5c1ff5b82155f0b52f60f3c57781abe",
   "version": "0.15.51",
+  "local": [
+    "pr"
+  ],
   "skills": [
     "architect",
     "arena",
