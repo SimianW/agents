@@ -18,6 +18,8 @@ Body: a one-minute briefing in this shape. Drop `Scope` and `Tradeoffs` when emp
 
 <the change, in behavior first>
 
+<visible change: the screen sketch>
+
 ## Scope
 
 <what this leaves alone that a reader would expect it to cover>
@@ -41,6 +43,16 @@ Body: a one-minute briefing in this shape. Drop `Scope` and `Tradeoffs` when emp
 
 <one-way only: what a revert cannot undo, and what guards it>
 ```
+
+## Screen sketch
+
+Every visible change gets a **screen sketch** under `What changed`: a simplified before and after of the screen, side by side, that shows where the feature sits and what moved.
+
+- Draw both sides at the same size and layout, with grey bars for content and only the changed part in color: red dashed for what is lost or wrong, green for what is new.
+- Put a one-line caption under each side, in the user's words.
+- Draw it as HTML or SVG, save a PNG on an opaque background so it reads in GitHub's light and dark themes, look at the PNG, then attach it like a screenshot.
+
+The sketch explains the change; the screenshots under `Evidence` prove it. A visible change needs both.
 
 ## Evidence
 
