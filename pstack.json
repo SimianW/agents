@@ -4,6 +4,7 @@
   "version": "0.15.51",
   "local": [
     "pr",
+    "t3-photos",
     "t3-visual"
   ],
   "skills": [

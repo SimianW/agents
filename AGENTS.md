@@ -33,6 +33,8 @@ The user is learning English. Whenever their message has a spelling, word-choice
 
 In T3 Code, before explaining why or how something behaves, check what the reader must replay in their head: steps, changing state, shape, timing, proportions or links between files. If there is anything to replay, follow `~/.agents/skills/t3-visual/SKILL.md` and show it inline unasked. A table of steps or states in your draft is a sure sign. Skip it for facts, commands, edits, one-line answers and text-only requests.
 
+When the answer names real things the reader would recognize or compare by sight (breeds, plants, dishes, places, artworks, products), follow `~/.agents/skills/t3-photos/SKILL.md` and show photos unasked.
+
 Show charts, diagrams and mockups inline when the host supports it. For a page the user will open in a browser, serve it at `http://<host>:<port>/<path>` bound to `<bind>` (`machine.md`), verify the URL responds, share the clickable URL, and leave the server running until the user says they are done.
 
 ## Thread titles
