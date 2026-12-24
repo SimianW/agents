@@ -12,6 +12,7 @@ const {
   random,
   split,
   pair,
+  panels,
   legend,
   note,
   stats,
@@ -88,6 +89,7 @@ const {
     const input = el("input", { type: "range", id });
     Object.assign(input, { min, max, step, value: initial });
     const output = el("output", { htmlFor: id });
+    const track = rail(input);
     const nudge = (name, path, by) => {
       const button = el("button", { type: "button" }, icon(path));
       button.setAttribute("aria-label", `${name}: ${label}`);
@@ -97,17 +99,14 @@ const {
       });
       return button;
     };
-    const less = nudge("Less", "M10 3v10L4 8z", -1);
-    const more = nudge("More", "M6 3v10l6-5z", 1);
+    const less = nudge("Less", "M4 7.25h8v1.5H4z", -1);
+    const more = nudge("More", "M7.25 4h1.5v3.25H12v1.5H8.75V12h-1.5V8.75H4v-1.5h3.25z", 1);
     const sync = () => {
       const value = input.valueAsNumber;
       output.value = value.toFixed(digits);
       less.disabled = value <= min;
       more.disabled = value + step > max + step / 1e6;
-      input.style.setProperty(
-        "--filled",
-        `${((value - min) / (max - min)) * 100}%`,
-      );
+      track.fill((value - min) / (max - min));
     };
     input.addEventListener("input", sync);
     sync();
@@ -116,8 +115,8 @@ const {
         "div",
         { className: "control range" },
         el("label", { htmlFor: id }, String(label)),
-        output,
-        el("div", {}, less, input, more),
+        track.node,
+        el("div", { className: "nudge" }, less, output, more),
       ),
       () => input.valueAsNumber,
       (value) => {
@@ -125,6 +124,24 @@ const {
         sync();
       },
     );
+  }
+
+  // A slider drawn as a line with a knob. Dots mark the stops while there are few enough to aim at.
+  function rail(input) {
+    const node = el("span", { className: "rail" }, input);
+    return {
+      node,
+      fill: (part) => node.style.setProperty("--at", part),
+      stops(count) {
+        node.querySelectorAll("i").forEach((dot) => dot.remove());
+        if (count < 2 || count > 24) return;
+        for (let i = 0; i <= count; i++) {
+          const dot = el("i");
+          dot.style.setProperty("--stop", i / count);
+          input.before(dot);
+        }
+      },
+    };
   }
 
   function choice(label, options, initial = 0, land = {}) {
@@ -191,6 +208,7 @@ const {
     Object.assign(input, { min: 0, max: Math.max(1, last), step: 1, value: start });
     input.setAttribute("aria-label", label || "Step");
     const output = el("output", {});
+    const track = rail(input);
     let timer = 0;
     const button = (name, path, run) => {
       const node = el("button", { type: "button" }, icon(path));
@@ -208,11 +226,11 @@ const {
       play.replaceChildren(icon("M4 2.5v11l9-5.5z"));
       play.setAttribute("aria-label", "Play");
     };
-    const back = button("Previous step", "M12 3v10L6 8zM3 3h2v10H3z", () => {
+    const back = button("Previous step", "M12 3.5v9L5.5 8zM3.5 3.5H5v9H3.5z", () => {
       stop();
       go(input.valueAsNumber - 1);
     });
-    const next = button("Next step", "M4 3v10l6-5zM11 3h2v10h-2z", () => {
+    const next = button("Next step", "M4 3.5v9L10.5 8zM11 3.5h1.5v9H11z", () => {
       stop();
       go(input.valueAsNumber + 1);
     });
@@ -230,7 +248,8 @@ const {
     const sync = () => {
       const index = Math.min(last, input.valueAsNumber);
       output.value = `${index} / ${last}`;
-      input.style.setProperty("--filled", `${(index / (last || 1)) * 100}%`);
+      track.fill(index / (last || 1));
+      if (track.count !== last) track.stops((track.count = last));
       back.disabled = index === 0;
       next.disabled = index === last;
     };
@@ -242,7 +261,9 @@ const {
         "div",
         { className: "control steps" },
         ...(label ? [el("span", {}, String(label))] : []),
-        el("div", {}, back, play, next, input, output),
+        el("div", { className: "player" }, back, play, next),
+        track.node,
+        output,
       ),
       () => list[Math.min(last, input.valueAsNumber)],
       (value) => {
@@ -313,14 +334,18 @@ const {
       input.toggleAttribute("aria-invalid", Boolean(hint.textContent));
     };
     input.addEventListener("input", take);
-    return control(
+    const node =
       el(
         "div",
         { className: "control text" },
         el("label", { htmlFor: id }, String(label)),
         input,
         hint,
-      ),
+      );
+    const room = Math.max(8, Array.from(String(initial)).length + 1) * 8.5 + kit.textWidth(label, "13px system-ui") + 34;
+    node.style.flexBasis = `${Math.ceil(room)}px`;
+    return control(
+      node,
       () => value,
       (next) => {
         input.value = next;
@@ -454,13 +479,117 @@ const {
   }
 
   const codeWidth = (node) =>
-    64 +
+    50 +
     Math.max(
       ...node.textContent.split("\n").map((line) => kit.textWidth(line, "12px monospace")),
     );
 
   function pair(width, left, right) {
     return split(width, left, right, 0.5, true);
+  }
+
+  function panels(width, ...columns) {
+    const parts = columns.map((column) => {
+      const [title, make, share] = column;
+      if (typeof make !== "function")
+        throw new TypeError('panels: give each panel as ["Title", w => [shapes], share]');
+      return { title, make, share };
+    });
+    const GAP = 14;
+    const EDGE = 30;
+    const count = parts.length;
+    const side = count > 1 && width >= (count > 2 ? 640 : 560);
+    const room = width - GAP * (count - 1);
+    const draw = (widths, talls = []) =>
+      parts.map(({ title, make }, i) => {
+        kit.tall = talls[i];
+        const made = [make(Math.floor(widths[i]) - EDGE)]
+          .flat(Infinity)
+          .filter((item) => item != null && item !== false)
+          .map((item) => (typeof item === "string" ? note(item) : item));
+        kit.tall = undefined;
+        return el("section", { className: "panel" }, ...(title ? [el("h3", {}, ...rich(title))] : []), ...made);
+      });
+    const board = el("div", { className: "panels" });
+    board.style.gap = `${GAP}px`;
+    const chosen = kit.keep(null);
+    const now = scope.next;
+    if (!side) {
+      board.append(...draw(parts.map(() => width)));
+      return board;
+    }
+    const makeup = (panel) =>
+      [...panel.children].map((node) => node.tagName + (node.getAttribute("class") ?? "")).join();
+    const alike = (cards) => new Set(cards.map(makeup)).size === 1;
+    const split = (weights) => {
+      const sum = weights.reduce((a, b) => a + b, 0);
+      return weights.map((weight) => (room * weight) / sum);
+    };
+    let weights = parts.map(({ share }) => share ?? 1);
+    if (new Set(weights).size === 1) {
+      if (chosen.value?.width !== width) {
+        const options =
+          count === 2
+            ? [[1, 1], [4, 5], [5, 4], [2, 3], [3, 2], [1, 2], [2, 1]]
+            : [weights, ...weights.map((_, i) => weights.map((_, k) => (k === i ? 1.6 : 1)))];
+        const ruler = el("div", { className: "ruler" });
+        document.body.append(ruler);
+        const hooks = scope.mounted.length;
+        let best;
+        for (const option of options) {
+          const widths = split(option);
+          const drawn = draw(widths);
+          scope.next = now;
+          // Cards built from the same parts are there to be compared, so they stay equal.
+          if (best && alike(drawn)) break;
+          drawn.forEach((panel, i) => (panel.style.width = `${widths[i]}px`));
+          ruler.replaceChildren(...drawn);
+          const heights = drawn.map((panel) => panel.offsetHeight);
+          // A lone plot can grow to the height of its neighbor instead of leaving the card half empty.
+          const talls = drawn.map((panel, i) => {
+            const blank = Math.max(...heights) - heights[i];
+            return panel.querySelectorAll(".plot").length === 1 && blank > 24 ? 240 + Math.min(blank, 130) : undefined;
+          });
+          const cut = drawn.reduce(
+            (total, panel) =>
+              total +
+              [...panel.querySelectorAll(".scroll")].reduce((t, s) => t + s.scrollWidth - s.clientWidth, 0) +
+              [...panel.querySelectorAll(".code")].reduce(
+                (t, block) => t + (codeWidth(block) > block.clientWidth ? 15 + codeWidth(block) - block.clientWidth : 0),
+                0,
+              ),
+            0,
+          );
+          const price = Math.max(...heights) + 0.3 * (Math.max(...heights) - Math.min(...heights)) + cut * 4;
+          if (!best || price < best.price - 6) best = { price, option, talls };
+        }
+        ruler.remove();
+        scope.mounted.length = hooks;
+        chosen.store({ width, ...best });
+      }
+      weights = scope.slots[now - 1].option;
+    }
+    const widths = split(weights);
+    board.style.gridTemplateColumns = widths.map((w) => `${w}px`).join(" ");
+    board.append(...draw(widths, scope.slots[now - 1]?.talls));
+    // Compared cards share their rows, so a longer caption on one side does not push its drawing lower.
+    const cards = [...board.children];
+    const lines = cards[0].childElementCount;
+    if (alike(cards) && cards.every((card) => card.childElementCount === lines)) {
+      board.style.rowGap = "0";
+      for (const card of cards)
+        Object.assign(card.style, { display: "grid", gridRow: `span ${lines}`, gridTemplateRows: "subgrid", rowGap: "12px" });
+    }
+    // A drawing much shorter than its card sits in the middle. Drawings of like height share a top edge.
+    scope.mounted.push(() => {
+      if (alike([...board.children])) return;
+      for (const panel of board.children) {
+        const drawings = panel.querySelectorAll(":scope > :not(h3)");
+        if (drawings.length === 1 && drawings[0].matches("svg") && drawings[0].getBoundingClientRect().height < panel.clientHeight * 0.55)
+          drawings[0].classList.add("alone");
+      }
+    });
+    return board;
   }
 
   function show(inputs, view) {
@@ -513,8 +642,10 @@ const {
         [...output.querySelectorAll(".plot-names > span")].map((key) => key.textContent),
       );
       for (const legend of output.querySelectorAll(".legend")) {
-        for (const key of [...legend.children])
+        for (const key of [...legend.children]) {
           if (named.has(key.textContent)) key.remove();
+          named.add(key.textContent);
+        }
         if (!legend.childElementCount) legend.remove();
       }
     }
@@ -575,6 +706,84 @@ const {
       return out;
     }
 
+    // Two short drawings in a row, each under its own heading, read better as a pair.
+    function couple(items) {
+      if (width < 560) return items;
+      const limit = (width - 14) / 2 - 30;
+      const small = (node) => node?.matches?.("svg") && Number(node.getAttribute("width")) <= limit;
+      const out = [];
+      for (let i = 0; i < items.length; i++) {
+        const [title, one, next, two] = items.slice(i, i + 4);
+        const heading = (node) => node?.matches?.(".note") && node.textContent.length < 60;
+        if (!heading(title) || !small(one) || !heading(next) || !small(two)) {
+          out.push(items[i]);
+          continue;
+        }
+        const card = (head, drawing) =>
+          el("section", { className: "panel" }, el("h3", {}, ...head.childNodes), drawing);
+        const board = el("div", { className: "panels" }, card(title, one), card(next, two));
+        Object.assign(board.style, { gap: "14px", gridTemplateColumns: "repeat(2, minmax(0, 1fr))" });
+        out.push(board);
+        i += 3;
+      }
+      return out;
+    }
+
+    // The key goes under the drawing it explains, so the drawing comes right after the conclusion.
+    function sink(items) {
+      const out = [...items];
+      for (let i = 0; i < out.length - 1; i++)
+        if (out[i].matches?.(".legend") && out[i + 1].matches?.("svg, .stack, .panels, .split, .scroll")) {
+          [out[i], out[i + 1]] = [out[i + 1], out[i]];
+          i++;
+        }
+      return out;
+    }
+
+    function arrange(all) {
+      const [lead, ...others] = sink(all);
+      const items = [lead, ...couple(others)];
+      const [first, second, ...rest] = items;
+      if (!first.matches?.(".note")) return beside(items);
+      first.classList.add("lead");
+      if (!second?.matches?.(".stats") || width < 560 || second.childElementCount > 3)
+        return [first, ...beside(items.slice(1))];
+      // Numbers with short names sit beside the conclusion. Longer names would wrap and lose their line,
+      // so they get a row of their own.
+      const room = [...second.children].reduce(
+        (sum, cell) =>
+          sum +
+          22 +
+          Math.max(
+            kit.textWidth(cell.firstChild.textContent, "13px system-ui"),
+            kit.textWidth(cell.lastChild.textContent, "600 20px system-ui"),
+          ),
+        0,
+      );
+      const long = held.get("strip") || room > width * 0.46;
+      if (long) held.set("strip", true);
+      if (long && !second.querySelector(".matrix")) {
+        second.classList.add("strip");
+        return [first, second, ...beside(rest)];
+      }
+      return [el("div", { className: "headline" }, first, second), ...beside(rest)];
+    }
+
+    // Captions differ in length from step to step. Hold the tallest so the figure stays still.
+    const held = new Map();
+    function settle() {
+      for (const name of [".lead", ".headline .stats"]) {
+        const node = output.querySelector(name);
+        if (!node) continue;
+        const key = `${name} ${width}`;
+        const [w, h] = held.get(key) ?? [0, 0];
+        const box = [Math.max(w, name === ".lead" ? 0 : node.offsetWidth), Math.max(h, node.offsetHeight)];
+        held.set(key, box);
+        if (box[0]) node.style.minWidth = `${box[0]}px`;
+        node.style.minHeight = `${box[1]}px`;
+      }
+    }
+
     function render() {
       const values = Object.fromEntries(
         entries.map(([key, input]) => [key, input.read()]),
@@ -595,22 +804,27 @@ const {
         throw new TypeError(
           "show view must return DOM elements, such as [plot(...), note(...)]",
         );
-      const held = output.contains(document.activeElement)
+      const focused = output.contains(document.activeElement)
         ? [...output.querySelectorAll("[tabindex],button")].indexOf(
             document.activeElement,
           )
         : -1;
       output.replaceChildren(
-        ...beside(
-          items.map((item) => (typeof item === "string" ? note(item) : item)),
-        ),
+        ...arrange(items.map((item) => (typeof item === "string" ? note(item) : item))),
       );
+      settle();
       dropRepeatedNames();
+      for (const box of output.querySelectorAll(".scroll")) {
+        const mark = () =>
+          box.classList.toggle("more", box.scrollLeft + box.clientWidth < box.scrollWidth - 4);
+        box.addEventListener("scroll", mark, { passive: true });
+        mark();
+      }
       for (const run of mounted) run();
-      if (held >= 0)
+      if (focused >= 0)
         output
           .querySelectorAll("[tabindex],button")
-          [held]?.focus({ preventScroll: true });
+          [focused]?.focus({ preventScroll: true });
     }
 
     output.addEventListener("pointerdown", (event) => {
@@ -966,6 +1180,7 @@ const {
     random,
     split,
     pair,
+    panels,
     legend,
     note,
     stats,

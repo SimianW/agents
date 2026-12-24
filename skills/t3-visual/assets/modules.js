@@ -50,14 +50,19 @@ function modules(options, width) {
   const chosen = state.value.open == null ? null : find(state.value.open);
   const steps = new Map();
   route?.files.forEach((file, i) => steps.set(file, [...(steps.get(file) ?? []), i + 1]));
-  const follows = (edge) =>
-    route?.files.some((file, i) => {
-      const next = route.files[i + 1];
-      return (
-        next &&
-        ((edge.from === file && edge.to === next) || (edge.to === file && edge.from === next))
-      );
-    });
+  // Each stop is reached from the latest earlier stop it is linked to, which may be a hub further back.
+  const hops = new Set();
+  const returns = new Set();
+  route?.files.forEach((file, i) => {
+    for (let k = i - 1; k >= 0; k--) {
+      const near = route.files[k];
+      const found = edges.filter((e) => (e.from === near && e.to === file) || (e.to === near && e.from === file));
+      if (!found.length) continue;
+      found.forEach((edge) => (hops.add(edge), k < i - 1 && returns.add(edge)));
+      break;
+    }
+  });
+  const follows = (edge) => hops.has(edge);
 
   const reach = new Set();
   const spread = (file) => {
@@ -76,15 +81,105 @@ function modules(options, width) {
       if (a !== b && rank.get(b) <= rank.get(a) && rank.get(a) + 1 < groups.length)
         rank.set(b, rank.get(a) + 1);
     }
-  const ranks = [...new Set(rank.values())].sort((a, b) => a - b);
-  const room = Math.max(1, Math.min(options.cols ?? 4, Math.floor((W + 40) / 200)));
-  const columns = Math.min(room, ranks.length);
-  const board = el("div", { className: columns === 1 ? "modules narrow" : "modules" });
-  const stacks = Array.from({ length: columns }, () => el("div", { className: "module-stack" }));
-  board.append(...stacks);
+  const GAP = 30;
+  const chipTall = (file, wide) => {
+    const lines = (text, font) => Math.ceil(kit.textWidth(text, font) / Math.max(40, wide - 24));
+    const name = file.id.replace(`${file.group}/`, "");
+    return 12 + 18 * lines(name, "600 13px monospace") + (file.about ? 16 * lines(file.about, "12px system-ui") : 0);
+  };
+  const tall = (group, wide, across) => {
+    const chip = (wide - 24 - 10 * (across - 1)) / across;
+    let sum = 36;
+    for (let i = 0; i < group.files.length; i += across)
+      sum += Math.max(...group.files.slice(i, i + across).map((file) => chipTall(file, chip))) + 10;
+    return sum;
+  };
+  const ordered = [...groups].sort((a, b) => rank.get(a.name) - rank.get(b.name));
+
+  // Try every way to cut the ordered groups into rows, and give each group as many chip columns as fit.
+  function plan(from) {
+    if (from === ordered.length) return { price: 0, rows: [] };
+    if (plan.memo.has(from)) return plan.memo.get(from);
+    let best = null;
+    for (let to = from + 1; to <= Math.min(ordered.length, from + 6); to++)
+      for (const row of rowsOf(ordered.slice(from, to))) {
+        const rest = plan(to);
+        const price = row.price + rest.price + (rest.rows.length ? GAP : 0);
+        if (!best || price < best.price) best = { price, rows: [row, ...rest.rows] };
+      }
+    plan.memo.set(from, best);
+    return best;
+  }
+  plan.memo = new Map();
+
+  function rowsOf(list) {
+    const levels = [...new Set(list.map((group) => rank.get(group.name)))];
+    const out = [];
+    const cut = (stacks) => {
+      const count = stacks.length;
+      const room = W - GAP * (count - 1);
+      if (room / count < 150 && count > 1) return;
+      const widest = stacks.map((stack) => Math.max(...stack.map((group) => group.files.length)));
+      const across = stacks.map(() => 1);
+      const longest = stacks.map((stack) =>
+        Math.max(
+          ...stack.flatMap((group) =>
+            group.files.map((file) => kit.textWidth(file.id.replace(`${group.name}/`, ""), "600 13px monospace") + 46),
+          ),
+        ),
+      );
+      const measure = () => {
+        const sum = across.reduce((a, b) => a + b, 0);
+        const widths = across.map((n) => (room * n) / sum);
+        const heights = stacks.map((stack, i) =>
+          stack.reduce((total, group) => total + tall(group, widths[i], Math.min(across[i], group.files.length)), (stack.length - 1) * 14),
+        );
+        const high = Math.max(...heights);
+        const empty = heights.reduce((total, h, i) => total + ((high - h) * widths[i]) / W, 0);
+        const thin = widths.some((w, i) => (w - 14) / across[i] - 10 < longest[i]);
+        return { stacks, across: [...across], widths, price: high + 0.5 * empty + (thin ? 1e4 : 0) };
+      };
+      let best = measure();
+      for (let more = 0; more < 8; more++) {
+        let step = null;
+        for (let i = 0; i < count; i++) {
+          if (across[i] >= Math.min(5, widest[i])) continue;
+          across[i]++;
+          const next = measure();
+          if (!step || next.price < step.next.price) step = { i, next };
+          across[i]--;
+        }
+        if (!step) break;
+        across[step.i]++;
+        if (step.next.price < best.price) best = step.next;
+      }
+      out.push(best);
+    };
+    cut(levels.map((level) => list.filter((group) => rank.get(group.name) === level)));
+    if (levels.length < list.length) cut(list.map((group) => [group]));
+    return out;
+  }
+  const narrow = W < 480;
+  const rows = narrow
+    ? [{ stacks: [ordered], across: [2], widths: [W] }]
+    : plan(0).rows;
+  const board = el("div", { className: narrow ? "modules narrow" : "modules" });
+  const homes = new Map();
+  for (const { stacks, across, widths } of rows) {
+    const line = el("div", { className: "module-row" });
+    line.style.gridTemplateColumns = widths.map((w) => `${Math.floor(w)}px`).join(" ");
+    stacks.forEach((stack, i) => {
+      const column = el("div", { className: "module-stack" });
+      line.append(column);
+      for (const group of stack) homes.set(group, { column, across: Math.min(across[i], group.files.length) });
+    });
+    board.append(line);
+  }
   const chips = new Map();
-  for (const group of [...groups].sort((a, b) => rank.get(a.name) - rank.get(b.name))) {
+  for (const group of ordered) {
     const box = el("div", { className: "module" }, el("b", {}, group.name));
+    if (narrow && group.files.length === 1) box.classList.add("half");
+    if (!narrow) box.style.gridTemplateColumns = `repeat(${homes.get(group).across}, minmax(0, 1fr))`;
     for (const file of group.files) {
       const chip = el(
         "button",
@@ -93,11 +188,11 @@ function modules(options, width) {
       );
       if (file.about) chip.append(el("small", {}, file.about));
       const calls = file.uses.filter((e) => !e.dash);
-      for (const edge of columns === 1 ? file.uses.filter((e) => e.dash) : [])
+      for (const edge of narrow ? file.uses.filter((e) => e.dash) : [])
         chip.append(
           el("small", {}, `⇢ ${edge.label || "event"} (${edge.to.id.split("/").pop()})`),
         );
-      if (columns === 1 && calls.length)
+      if (narrow && calls.length)
         chip.append(
           el(
             "small",
@@ -129,21 +224,22 @@ function modules(options, width) {
       chips.set(file, chip);
       box.append(chip);
     }
-    const place = ranks.indexOf(rank.get(group.name));
-    stacks[Math.floor((place * columns) / ranks.length)].append(box);
+    homes.get(group).column.append(box);
   }
 
   const wires = svg("svg", { "aria-hidden": "true" });
   board.prepend(wires);
   kit.mounted(() => {
     const frame = board.getBoundingClientRect();
-    if (!frame.width || columns === 1) return;
+    if (!frame.width || narrow) return;
     wires.setAttribute("width", frame.width);
     wires.setAttribute("height", frame.height);
     const box = (file) => {
       const r = chips.get(file).getBoundingClientRect();
       return { l: r.left - frame.left, r: r.right - frame.left, t: r.top - frame.top, b: r.bottom - frame.top };
     };
+    const line = (file) => chips.get(file).closest(".module-row");
+    const level = (a, b) => line(a) === line(b);
     const lit = (e) => (route ? follows(e) : e.from === chosen || e.to === chosen);
     const sorted = [...edges].sort((a, b) => Number(lit(a)) - Number(lit(b)));
     let lane = 0;
@@ -159,7 +255,25 @@ function modules(options, width) {
       let tip;
       let turn;
       const [ax, bx] = [(a.l + a.r) / 2, (b.l + b.r) / 2];
-      if (b.l > a.r + 8 || a.l > b.r + 8) {
+      const across = [Math.min(ax, bx), Math.max(ax, bx)];
+      const blocked =
+        Math.abs(a.t - b.t) < 12 &&
+        [...chips.keys()].some((file) => {
+          if (file === from || file === to) return false;
+          const c = box(file);
+          return c.l > across[0] && c.r < across[1] && c.t < a.b && c.b > a.t;
+        });
+      if (blocked) {
+        const low = Math.max(a.b, b.b) + 16;
+        d = `M${ax} ${a.b}C${ax} ${low + 8} ${bx} ${low + 8} ${bx} ${b.b + 7}`;
+        tip = [bx, b.b];
+        turn = -90;
+      } else if (b.t > a.b + 24 && Math.abs(ax - bx) > 8 && !level(from, to)) {
+        const bend = (b.t - a.b) / 2;
+        d = `M${ax} ${a.b}C${ax} ${a.b + bend} ${bx} ${b.t - bend} ${bx} ${b.t - 7}`;
+        tip = [bx, b.t];
+        turn = 90;
+      } else if (b.l > a.r + 8 || a.l > b.r + 8) {
         const right = b.l > a.r;
         const [sx, tx] = right ? [a.r, b.l] : [a.l, b.r];
         const [sy, ty] = [(a.t + a.b) / 2, (b.t + b.b) / 2];
@@ -185,12 +299,12 @@ function modules(options, width) {
         }
       }
       wires.append(
-        svg("path", { d, fill: "none", stroke: paint, "stroke-width": hot ? 2.5 : 1.5, "stroke-dasharray": edge.dash ? "5 4" : null, opacity: far ? (route ? 0.16 : 0.4) : null }),
+        svg("path", { d, fill: "none", stroke: paint, "stroke-width": returns.has(edge) ? 1.75 : hot ? 2.5 : 1.5, "stroke-dasharray": edge.dash ? "5 4" : null, opacity: far ? 0.4 : route && returns.has(edge) ? 0.6 : null }),
         svg("path", {
           d: "M0 0l-8 -4v8z",
           fill: paint,
           transform: `translate(${tip[0]} ${tip[1]}) rotate(${turn})`,
-          opacity: far ? (route ? 0.16 : 0.4) : null,
+          opacity: far ? 0.4 : route && returns.has(edge) ? 0.6 : null,
         }),
       );
     }
@@ -233,7 +347,6 @@ function modules(options, width) {
       ].filter(Boolean),
     );
   }
-  board.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
   const tabs = el("div", { className: "routes" });
   tabs.append(
     ...routes.map(({ name }, i) => {
@@ -252,6 +365,7 @@ function modules(options, width) {
     return edge?.dash ? ` ⇢ ${edge.label} ⇢ ` : " → ";
   };
   const path = route && el("p", { className: "path" });
+  if (path) tabs.append(path);
   route?.files.forEach((file, i) =>
     path.append(
       ...(i ? [between(route.files[i - 1], file)] : []),
@@ -262,7 +376,6 @@ function modules(options, width) {
     "div",
     { className: "stack" },
     ...(routes.length ? [tabs] : []),
-    ...(path ? [path] : []),
     board,
     ...(chosen && !route ? [detail] : []),
   );

@@ -34,11 +34,25 @@ function sequence(options, width) {
     return lines;
   }
 
+  // Break into lines of like length, so no single letter is left over on the last one.
+  function even(words, room, font) {
+    const lines = wrap(words, room, font);
+    if (lines.length < 2) return lines;
+    for (let tight = textWidth(words, font) / lines.length; tight < room; tight += 5) {
+      const next = wrap(words, tight, font);
+      if (next.length <= lines.length) return next;
+    }
+    return lines;
+  }
+
   const GUTTER = 22;
   const n = actors.length;
   const most = Math.min(150, (W - GUTTER) / n - 8);
   for (const actor of actors) {
-    actor.lines = wrap(actor.name, most - 14, BIG);
+    const whole = textWidth(actor.name, BIG);
+    const squeezed = whole > most - 14 && whole * 0.8 <= most - 8;
+    actor.font = squeezed ? Math.min(14, Math.floor((14 * (most - 8)) / whole)) : 14;
+    actor.lines = squeezed ? [actor.name] : wrap(actor.name, most - 14, BIG);
     actor.w = Math.max(44, Math.min(most, Math.max(...actor.lines.map((l) => textWidth(l, BIG))) + 18));
   }
   const left = GUTTER + actors[0].w / 2 + 2;
@@ -64,14 +78,14 @@ function sequence(options, width) {
       const x = actors[a].x;
       const lo = a ? actors[a - 1].x + 8 : GUTTER;
       const hi = a < n - 1 ? actors[a + 1].x - 8 : W - 2;
-      row.lines = wrap(label ?? "", Math.min(210, hi - lo) - 16, FONT);
+      row.lines = even(label ?? "", Math.min(210, hi - lo) - 16, FONT);
       row.w = Math.max(40, ...row.lines.map((l) => textWidth(l, FONT) + 16));
       row.x = Math.max(lo, Math.min(hi - row.w, x - row.w / 2));
       row.h = row.lines.length * LINE + 10;
       row.y = y + 4;
       y += row.h + 14;
     } else {
-      row.lines = wrap(label ?? "", Math.abs(actors[a].x - actors[b].x) * (later ? 0.8 : 1) - 18, FONT);
+      row.lines = even(label ?? "", Math.abs(actors[a].x - actors[b].x) * (later ? 0.8 : 1) - 18, FONT);
       row.y = y + row.lines.length * LINE + (extra.lost ? 9 : 6);
       y = row.y + 14;
     }
@@ -129,16 +143,17 @@ function sequence(options, width) {
       }),
       ...actor.lines.map((line, k) =>
         write(line, actor.x, headTall / 2 + (k - (actor.lines.length - 1) / 2) * 18, {
-          "font-size": 14,
+          "font-size": actor.font,
           "font-weight": 600,
         }),
       ),
     );
   }
-  for (const { a, b, i, paint, extra, later, lines, ...row } of rows.slice(0, now)) {
+  for (const { a, b, i, paint, extra, later, lines, ...row } of rows) {
+    const ahead = i >= now;
     const newest = i === now - 1;
     const ink = paint ?? "color-mix(in srgb, var(--ink) 70%, var(--paper))";
-    const group = svg("g", {});
+    const group = svg("g", ahead ? { opacity: 0.22, "aria-hidden": "true" } : {});
     group.append(
       write(String(i + 1), 8, a === b ? row.y + row.h / 2 : row.y, {
         "font-size": 12,
@@ -171,7 +186,7 @@ function sequence(options, width) {
     const x1 = actors[a].x + way * 2;
     const x2 = boxed ? (way > 0 ? box.x - 1 : box.x + box.w + 1) : actors[b].x - way * 2;
     const y2 = later ? levelOf(i + later) : row.y;
-    const flown = Math.min(1, later ? Math.max(0.2, (now - 1 - i) / later) : 1) * (extra.lost ? 0.55 : 1);
+    const flown = Math.min(1, later && !ahead ? Math.max(0.2, (now - 1 - i) / later) : 1) * (extra.lost ? 0.55 : 1);
     const [ex, ey] = [x1 + (x2 - x1) * flown, row.y + (y2 - row.y) * flown];
     const long = Math.hypot(ex - x1, ey - row.y);
     const [ux, uy] = [(ex - x1) / long, (ey - row.y) / long];
