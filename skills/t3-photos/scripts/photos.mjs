@@ -87,7 +87,7 @@ async function details(host, items) {
     const found = await ask(host, {
       titles: batch.map((item) => `File:${item.file}`).join("|"),
       prop: "imageinfo",
-      iiprop: "url|mime|extmetadata",
+      iiprop: "url|user|extmetadata",
       iiurlwidth: 500,
       iiextmetadatafilter: "Artist|LicenseShortName|ImageDescription",
       iiextmetadatalanguage: "en",
@@ -104,12 +104,35 @@ async function details(host, items) {
       item.image = info.thumburl ?? info.url;
       item.page = info.descriptionurl;
       const author = plain(meta.Artist?.value).replace(/^No machine-readable author provided\. (.+?) assumed.*$/, "$1");
-      item.credit = [author.slice(0, 60), plain(meta.LicenseShortName?.value)]
+      item.credit = [author.slice(0, 60) || (info.user && `via ${info.user}`), plain(meta.LicenseShortName?.value)]
         .filter(Boolean)
         .join(", ");
       item.shows = plain(meta.ImageDescription?.value).slice(0, 140);
     }
   }
+}
+
+async function list(find) {
+  const { host, title } = locate(find);
+  const found = await ask(host, {
+    titles: title,
+    redirects: 1,
+    converttitles: 1,
+    generator: "images",
+    gimlimit: 100,
+    prop: "imageinfo",
+    iiprop: "size|mime|extmetadata",
+    iiextmetadatafilter: "ImageDescription",
+    iiextmetadatalanguage: "en",
+  });
+  const photos = (found.pages ?? []).filter(
+    ({ imageinfo: [info] = [] }) => info && KINDS.test(info.mime) && info.width >= 400,
+  );
+  for (const { title: name, imageinfo } of photos)
+    console.log(
+      `${name.replace(/^[^:]+:/, "")} | ${plain(imageinfo[0].extmetadata?.ImageDescription?.value).slice(0, 120)}`,
+    );
+  if (!photos.length) throw new Error(`No photos in an article called "${title}"`);
 }
 
 async function download(item) {
@@ -126,6 +149,11 @@ async function download(item) {
   }
 }
 
+function locate(find) {
+  const [, lang = "en", title] = /^(?:([a-z]{2,3}):)?(.+)$/.exec(find);
+  return { host: `${lang}.wikipedia.org`, title };
+}
+
 function read(text) {
   const { items } = JSON.parse(text);
   if (!Array.isArray(items) || !items.length) throw new Error('Give {"items":[{"name", "find", "note"}, …]}');
@@ -133,13 +161,11 @@ function read(text) {
   return items.map(({ name, find, file, image, page, credit, note = "", facts = [] }) => {
     if (!name) throw new Error("Every item needs a name");
     if (image && !page) throw new Error(`"${name}" needs page, the address its image comes from`);
-    const [, lang = "en", title] = /^(?:([a-z]{2,3}):)?(.+)$/.exec(find ?? name);
     return {
       name: String(name),
       note: String(note),
       facts,
-      title,
-      host: `${lang}.wikipedia.org`,
+      ...locate(find ?? name),
       file: file?.replace(/^File:/, ""),
       image,
       page,
@@ -155,8 +181,8 @@ function group(items, key) {
   return [...groups];
 }
 
-try {
-  const items = read(readFileSync(process.argv[2] ?? 0, "utf8"));
+async function build(input) {
+  const items = read(input);
   const wiki = items.filter((item) => !item.own);
   await Promise.all(
     group(wiki.filter((item) => !item.file), (item) => item.host).map(([host, batch]) => articles(host, batch)),
@@ -178,6 +204,12 @@ try {
   const path = join(mkdtempSync(join(tmpdir(), "t3-photos-")), "view.html");
   writeFileSync(path, html, { mode: 0o600 });
   console.log(path);
+}
+
+try {
+  const [first, ...words] = process.argv.slice(2);
+  if (first === "--list") await list(words.join(" "));
+  else await build(readFileSync(first ?? 0, "utf8"));
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
