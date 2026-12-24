@@ -30,7 +30,6 @@ function bars(options, width) {
   for (const { label, list, total } of rows) {
     const whole = share ? total || 1 : max;
     const track = el("div", { className: "bar" });
-    const rest = [];
     for (const { amount, shade, name } of list) {
       const part = (amount / whole) * 100;
       const text = share ? `${number(Number(part.toFixed(1)))}%` : show(amount);
@@ -39,21 +38,14 @@ function bars(options, width) {
       block.style.background = shade;
       if (list.length > 1 && textWidth(text, "600 12px system-ui") + 10 < (part / 100) * W)
         block.textContent = text;
-      else if (list.length > 1 && amount) rest.push(`${name} ${text}`.trim());
       track.append(block);
     }
     root.append(
       el(
         "div",
         {},
-        el(
-          "div",
-          { className: "bar-name" },
-          el("span", {}, label),
-          ...(share && Math.abs(total - 100) < 0.01 ? [] : [el("b", {}, show(total))]),
-        ),
+        el("div", { className: "bar-name" }, el("span", {}, label), el("b", {}, show(total))),
         track,
-        ...(rest.length ? [el("div", { className: "bar-rest" }, rest.join(", "))] : []),
       ),
     );
   }
