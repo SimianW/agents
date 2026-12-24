@@ -72,7 +72,8 @@ function surface(options, width) {
       const all = paths.flatMap((path) => path.points);
       const some = all.filter((_, i) => i % Math.ceil(all.length / 40) === 0);
       let best = -1;
-      for (const turn of [-0.6, 0.6, -2.5, 2.5, -1.3, 1.3]) {
+      // x always runs to the right, as on the map beside it.
+      for (const turn of [-0.6, 0.6, -0.25, 0.25, -1, 1]) {
         const nearest = new Map();
         const cell = (u, v) => `${Math.round(u * 24)},${Math.round(v * 24)}`;
         for (let i = 0; i <= N; i++)
@@ -141,7 +142,7 @@ function surface(options, width) {
         for (let k = 1; k < points.length; k++) {
           const [a, b] = [points[k - 1], points[k]].map(([u, v]) => spot(u, v, f(u, v)));
           parts.push([
-            Math.min(a[2], b[2]) - lift * 2,
+            Math.min(a[2], b[2]) - lift * (2 + n), // later paths lie on top
             svg("path", {
               d: `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`,
               stroke: paint,

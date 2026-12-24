@@ -4,8 +4,11 @@ const {
   choice,
   steps,
   point,
+  text,
+  cell,
   ask,
   again,
+  when,
   random,
   split,
   pair,
@@ -298,6 +301,57 @@ const {
     );
   }
 
+  // Typed input. `parse` turns it into a value or throws an Error that says what
+  // to type instead. The last good value stays in use meanwhile.
+  function text(label, initial, parse = (typed) => typed) {
+    const id = `control-${++nextId}`;
+    const input = el("input", { type: "text", id, value: String(initial) });
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    const hint = el("p", { className: "hint" });
+    hint.setAttribute("role", "status");
+    let value = parse(String(initial));
+    const take = () => {
+      try {
+        value = parse(input.value);
+        hint.textContent = "";
+      } catch (error) {
+        hint.textContent = error.message;
+      }
+      input.toggleAttribute("aria-invalid", Boolean(hint.textContent));
+    };
+    input.addEventListener("input", take);
+    return control(
+      el(
+        "div",
+        { className: "control text" },
+        el("label", { htmlFor: id }, String(label)),
+        input,
+        hint,
+      ),
+      () => value,
+      (next) => {
+        input.value = next;
+        take();
+      },
+    );
+  }
+
+  // The cell last picked in cells({pick}), as [row, column].
+  function cell(label, row, column) {
+    let value = [row, column];
+    const node = el("div", { className: "control" }, el("span", {}, String(label)));
+    const move = (next) => {
+      value = next;
+      node.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    return control(
+      node,
+      () => Object.defineProperty([...value], "move", { value: move }),
+      (next) => (value = next),
+    );
+  }
+
   // A question to answer before the explanation. Gives the picked index, or -1.
   function ask(question, options, right, why = "") {
     if (!Array.isArray(options) || !(right in options))
@@ -334,8 +388,7 @@ const {
   }
 
   // A button that counts its presses, for drawing a fresh random sample.
-  // `when` hides it in cases where a new sample means nothing.
-  function again(label, when) {
+  function again(label) {
     let count = 0;
     const button = el("button", { type: "button" }, String(label));
     const node = el("div", { className: "control again" }, button);
@@ -343,10 +396,15 @@ const {
       count++;
       node.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    return control(node, () => count, undefined, when && ((values) => {
-      node.hidden = !when(values);
-      return count;
-    }));
+    return control(node, () => count);
+  }
+
+  // Hides a control in cases where it has no effect.
+  function when(input, applies) {
+    if (!controls.has(input) || typeof applies !== "function")
+      throw new TypeError("when(control, ({other}) => true or false)");
+    input.applies = applies;
+    return input;
   }
 
   // Repeatable uniform numbers in [0, 1), so a redraw keeps the same sample.
@@ -416,7 +474,7 @@ const {
     for (const [key, input] of entries)
       if (!controls.has(input))
         throw new TypeError(
-          `show control "${key}" must be created by range(), choice(), steps(), point(), ask() or again()`,
+          `show control "${key}" must be made by range(), choice(), steps(), point(), text(), cell(), ask() or again()`,
         );
 
     for (const [key, { land = {}, node, read }] of entries)
@@ -430,7 +488,7 @@ const {
         });
         // A preset looks chosen only while its slider still stands on it.
         const slider = inputs[target].node.querySelector("input[type=range]");
-        if (new Set(values).size === values.length && !inputs[target].resolve)
+        if (slider && new Set(values).size === values.length && !inputs[target].resolve)
           inputs[target].node.addEventListener("input", () =>
             node.classList.toggle("left", slider.valueAsNumber !== values[read()]),
           );
@@ -493,6 +551,12 @@ const {
           !(items[i + 1].matches(".code") && codeWidth(items[i + 1]) + drawn + 28 > width)
         )
           (items[i + 1].matches(".legend") ? keys : text).push(items[++i]);
+        // A note right before another figure is that figure's heading.
+        const next = items[i + 1];
+        if (next && text.at(-1)?.matches(".note") && items[i] === text.at(-1)) {
+          text.pop();
+          i--;
+        }
         const figure = items[i - text.length - keys.length];
         if (!text.length) out.push(figure, ...keys);
         else {
@@ -516,6 +580,8 @@ const {
       );
       for (const [key, input] of entries)
         if (input.resolve) values[key] = input.resolve(values);
+      for (const [, input] of entries)
+        if (input.applies) input.node.hidden = !input.applies(values);
       scope = { slots, next: 0, draw, mounted: [] };
       const { mounted } = scope;
       const items = [view(values, width)]
@@ -896,8 +962,11 @@ const {
     choice,
     steps,
     point,
+    text,
+    cell,
     ask,
     again,
+    when,
     random,
     split,
     pair,
