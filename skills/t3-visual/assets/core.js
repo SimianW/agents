@@ -230,7 +230,8 @@ const {
     });
     const sync = () => {
       const index = Math.min(last, input.valueAsNumber);
-      output.value = `${index + 1} / ${list.length}`;
+      // Counts from zero, so the number shown is the frame index.
+      output.value = `${index} / ${last}`;
       input.style.setProperty("--filled", `${(index / (last || 1)) * 100}%`);
       back.disabled = index === 0;
       next.disabled = index === last;
@@ -383,6 +384,15 @@ const {
     if (side) {
       node.style.gridTemplateColumns = `${a}px ${b}px`;
       node.style.columnGap = `${gap}px`;
+      // Matching rows line up even when one caption is longer.
+      const [one, two] = node.children;
+      const rows = one.childElementCount;
+      if (rows > 1 && rows === two.childElementCount)
+        for (const column of [one, two])
+          Object.assign(column.style, {
+            gridRow: `span ${rows}`,
+            gridTemplateRows: "subgrid",
+          });
     }
     return node;
   }
@@ -418,6 +428,13 @@ const {
           const value = values[read()];
           if (value != null) write(value);
         });
+        // A preset looks chosen only while its slider still stands on it.
+        const slider = inputs[target].node.querySelector("input[type=range]");
+        if (new Set(values).size === values.length && !inputs[target].resolve)
+          inputs[target].node.addEventListener("input", () =>
+            node.classList.toggle("left", slider.valueAsNumber !== values[read()]),
+          );
+        node.addEventListener("input", () => node.classList.remove("left"));
       }
 
     const output = el("div", { className: "view" });
