@@ -56,8 +56,8 @@ const {
       });
   }
 
-  function control(node, read, write) {
-    const result = { node, read, write };
+  function control(node, read, write, resolve) {
+    const result = { node, read, write, resolve };
     controls.add(result);
     return result;
   }
@@ -143,11 +143,14 @@ const {
       ),
     );
     group.setAttribute("aria-labelledby", name);
+    // Options too long for half a row take a whole one.
+    const long =
+      options.reduce((sum, o) => sum + kit.textWidth(o, "14px system-ui") + 26, 0) > 330;
     const chosen = () => inputs.findIndex((input) => input.checked);
     const result = control(
       el(
         "div",
-        { className: "control" },
+        { className: long ? "control long" : "control" },
         el("span", { id: name }, String(label)),
         group,
       ),
@@ -169,14 +172,20 @@ const {
   }
 
   // Walks through recorded frames. The view receives the current frame, or its
-  // index when only a count is given.
+  // index when only a count is given. A function of the other controls gives
+  // each case its own number of frames.
   function steps(frames, start = 0, label = "") {
     if (typeof start === "string") [start, label] = [0, start];
-    const list = Array.isArray(frames)
-      ? frames
-      : Array.from({ length: frames }, (_, index) => index);
-    if (!list.length) throw new TypeError("steps(frames) needs a frame");
-    const last = list.length - 1;
+    const read = (source) => {
+      const all = Array.isArray(source)
+        ? source
+        : Array.from({ length: source }, (_, index) => index);
+      if (!all.length) throw new TypeError("steps(frames) needs a frame");
+      return all;
+    };
+    const varies = typeof frames === "function";
+    let list = varies ? Array.from({ length: start + 1 }) : read(frames);
+    let last = list.length - 1;
     const input = el("input", { type: "range" });
     if (!Number.isInteger(start) || !(start in list))
       throw new RangeError(`steps: start must be an index from 0 to ${last}`);
@@ -239,9 +248,21 @@ const {
       () => list[Math.min(last, input.valueAsNumber)],
       (value) => {
         stop();
-        input.value = Math.min(last, value);
-        sync();
+        if (varies) input.max = Math.max(input.max, value);
+        else value = Math.min(last, value);
+        input.value = value;
+        if (!varies) sync();
       },
+      varies &&
+        ((values) => {
+          list = read(frames(values));
+          last = list.length - 1;
+          const now = Math.min(last, input.valueAsNumber);
+          input.max = Math.max(1, last);
+          input.value = now;
+          sync();
+          return list[now];
+        }),
     );
   }
 
@@ -312,7 +333,8 @@ const {
   }
 
   // A button that counts its presses, for drawing a fresh random sample.
-  function again(label) {
+  // `when` hides it in cases where a new sample means nothing.
+  function again(label, when) {
     let count = 0;
     const button = el("button", { type: "button" }, String(label));
     const node = el("div", { className: "control again" }, button);
@@ -320,7 +342,10 @@ const {
       count++;
       node.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    return control(node, () => count);
+    return control(node, () => count, undefined, when && ((values) => {
+      node.hidden = !when(values);
+      return count;
+    }));
   }
 
   // Repeatable uniform numbers in [0, 1), so a redraw keeps the same sample.
@@ -346,12 +371,27 @@ const {
       el("div", {}, ...[left(a)].flat(Infinity)),
       el("div", {}, ...[right(b)].flat(Infinity)),
     );
+    // Code that would wrap in its column goes above or below instead.
+    if (
+      side &&
+      width >= 560 &&
+      [a, b].some((room, i) =>
+        [...node.children[i].querySelectorAll(".code")].some((c) => codeWidth(c) > room),
+      )
+    )
+      return split(width, left, right, share, false);
     if (side) {
       node.style.gridTemplateColumns = `${a}px ${b}px`;
       node.style.columnGap = `${gap}px`;
     }
     return node;
   }
+
+  const codeWidth = (node) =>
+    64 +
+    Math.max(
+      ...node.textContent.split("\n").map((line) => kit.textWidth(line, "12px monospace")),
+    );
 
   // Two small views to compare, side by side even on a phone.
   function pair(width, left, right) {
@@ -402,13 +442,11 @@ const {
       if (width < 560) return items;
       const out = [];
       const span = (item) => Number(item?.getAttribute?.("width")) || Infinity;
-      const lines = (item) =>
-        Math.max(...item.textContent.split("\n").map((line) => kit.textWidth(line, "12px monospace"))) + 64;
       for (let i = 0; i < items.length; i++) {
         // Short code stands beside the figure it drives.
         if (
           items[i].matches?.(".code") &&
-          lines(items[i]) + span(items[i + 1]) + 28 <= width
+          codeWidth(items[i]) + span(items[i + 1]) + 28 <= width
         ) {
           const [source, drawn] = [items[i], items[i + 1]];
           const keys = [];
@@ -419,7 +457,7 @@ const {
           // Equal halves keep the code still while the figure changes width.
           const half = (width - 28) / 2;
           row.style.gridTemplateColumns =
-            lines(source) <= half && span(drawn) <= half
+            codeWidth(source) <= half && span(drawn) <= half
               ? "repeat(2, minmax(0, 1fr))"
               : `minmax(0, 1fr) ${span(drawn)}px`;
           out.push(row);
@@ -431,7 +469,8 @@ const {
         while (
           drawn &&
           drawn < width * 0.55 &&
-          items[i + 1]?.matches?.(".note, .stats, .legend, .code")
+          items[i + 1]?.matches?.(".note, .stats, .legend, .code") &&
+          !(items[i + 1].matches(".code") && codeWidth(items[i + 1]) + drawn + 28 > width)
         )
           (items[i + 1].matches(".legend") ? keys : text).push(items[++i]);
         const figure = items[i - text.length - keys.length];
@@ -455,6 +494,8 @@ const {
       const values = Object.fromEntries(
         entries.map(([key, input]) => [key, input.read()]),
       );
+      for (const [key, input] of entries)
+        if (input.resolve) values[key] = input.resolve(values);
       scope = { slots, next: 0, draw, mounted: [] };
       const { mounted } = scope;
       const items = [view(values, width)]
@@ -557,7 +598,15 @@ const {
           "div",
           {},
           el("dt", {}, String(label)),
-          el("dd", {}, Array.isArray(value?.[0]) ? matrix(value) : String(value)),
+          el(
+            "dd",
+            {},
+            Array.isArray(value?.[0])
+              ? matrix(value)
+              : typeof value === "number"
+                ? kit.number(Number(value.toPrecision(4)))
+                : String(value),
+          ),
         ),
       ),
     );

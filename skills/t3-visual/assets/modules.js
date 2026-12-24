@@ -39,6 +39,15 @@ function modules(options, width) {
     name: String(name),
     files: list.map(find),
   }));
+  for (const { name, files: list } of routes)
+    list.forEach((file, i) => {
+      const linked = (a, b) =>
+        a === b || a.uses.some((e) => e.to === b) || b.uses.some((e) => e.to === a);
+      if (i && !list.slice(0, i).some((earlier) => linked(earlier, file)))
+        throw new Error(
+          `modules: route "${name}" reaches ${file.id}, but no edge links it to an earlier file`,
+        );
+    });
   const route = routes[state.value.route];
   const chosen = state.value.open == null ? null : find(state.value.open);
   const steps = new Map();
@@ -86,12 +95,17 @@ function modules(options, width) {
         el("span", {}, file.id),
       );
       if (file.about) chip.append(el("small", {}, file.about));
-      if (columns === 1 && file.uses.length)
+      const calls = file.uses.filter((e) => !e.dash);
+      for (const edge of columns === 1 ? file.uses.filter((e) => e.dash) : [])
+        chip.append(
+          el("small", {}, `⇢ ${edge.label || "event"} (${edge.to.id.split("/").pop()})`),
+        );
+      if (columns === 1 && calls.length)
         chip.append(
           el(
             "small",
             { className: "uses" },
-            "→ " + [...new Set(file.uses.map((e) => e.to.id.split("/").pop()))].join(", "),
+            "→ " + [...new Set(calls.map((e) => e.to.id.split("/").pop()))].join(", "),
           ),
         );
       chip.setAttribute("aria-pressed", String(file === chosen));
@@ -233,9 +247,18 @@ function modules(options, width) {
       return button;
     }),
   );
+  const between = (a, b) => {
+    const edge = [...a.uses, ...b.uses].find(
+      (e) => (e.from === a && e.to === b) || (e.from === b && e.to === a),
+    );
+    return edge?.dash ? ` ⇢ ${edge.label} ⇢ ` : " → ";
+  };
   const path = route && el("p", { className: "path" });
   route?.files.forEach((file, i) =>
-    path.append(...(i ? [" → "] : []), el("b", {}, String(i + 1)), ` ${file.id.split("/").pop()}`),
+    path.append(
+      ...(i ? [between(route.files[i - 1], file)] : []),
+      el("b", {}, String(i + 1)), ` ${file.id.split("/").pop()}`,
+    ),
   );
   return el(
     "div",
