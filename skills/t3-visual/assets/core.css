@@ -59,6 +59,7 @@ body {
 }
 
 .control > input,
+.range > div,
 .choice {
   grid-column: 1 / -1;
 }
@@ -148,6 +149,38 @@ input[type="range"]:focus-visible {
 
 .steps {
   grid-column: 1 / -1;
+}
+
+.range > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.range input {
+  flex: 1;
+  min-width: 60px;
+}
+
+.range button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
+.beside {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px 28px;
+  align-items: center;
+}
+
+.beside > div {
+  display: grid;
+  gap: 14px;
 }
 
 .steps > div {
@@ -378,6 +411,7 @@ button:focus-visible,
     padding-block: 10px;
   }
 
+  .range button,
   .steps button {
     width: 44px;
     height: 44px;
@@ -525,6 +559,40 @@ details[open] > summary {
 
 .uses {
   color: var(--c1);
+}
+
+.module .on {
+  padding-right: 34px;
+  border-color: var(--c1);
+}
+
+.module .on i {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--c1);
+  color: var(--paper);
+  font: 600 12px/20px var(--font-sans, system-ui);
+  text-align: center;
+}
+
+.routes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.routes button {
+  padding: 4px 12px;
+}
+
+.routes [aria-pressed="true"] {
+  border-color: var(--c1);
+  background: color-mix(in srgb, var(--c1) 18%, var(--paper));
 }
 
 .module .quiet > * {
