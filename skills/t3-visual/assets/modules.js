@@ -64,7 +64,7 @@ function modules(options, width) {
       else if (chosen) {
         const near =
           file.uses.some((e) => e.to === chosen) || chosen.uses.some((e) => e.to === file);
-        if (!near && !reach.has(file)) chip.classList.add("quiet");
+        if (!near && !paint && !reach.has(file)) chip.classList.add("quiet");
       }
       chip.addEventListener("click", () =>
         state.set({ ...state.value, open: file === chosen ? null : file.id }),

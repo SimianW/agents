@@ -1,11 +1,11 @@
 ---
 name: t3-visual
-description: In T3 Code, visualize relationships, sequences or changes that take effort to imagine. Skip quick answers, routine edits and text-only requests.
+description: In T3 Code, show how something behaves instead of only telling. Use before explaining why or how, when the reader would have to replay steps, state, shape, timing, proportions or links in their head. Skip facts, commands, edits and text-only requests.
 ---
 
-First name the one thing the reader pictures wrongly. Draw that thing, from real values, with their expectation or the alternative visible beside it. Open on the moment it goes wrong. One figure usually beats three. Add a control only when moving it changes the conclusion.
+First name the one thing the reader pictures wrongly. Draw that thing, from real values, with their expectation or the alternative visible beside it. Open on the moment it goes wrong. One figure usually beats three. Use `split` to set code or the alternative beside a small figure. Add a control only when moving it changes the conclusion.
 
-Pipe a quoted heredoc to `node <skill-dir>/scripts/build.mjs`. Write only the view, in the reader's language. The API below is complete, so never read the assets or the generated bundle. Pass the printed path to T3 `html_preview`, look at it, fix what is wrong, then `html_render` it with a title and the preview's contentHeight. If building keeps failing, answer in text.
+Pipe a quoted heredoc to `node <skill-dir>/scripts/build.mjs`, and load T3 `html_preview` and `html_render` in that same turn. Write only the view, in the reader's language. The API below is complete, so never read the assets or the generated bundle. Preview the printed path, look at it, fix what is wrong, then `html_render` it with a title and the preview's contentHeight. If building keeps failing, answer in text.
 
 ```js
 show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
@@ -35,4 +35,4 @@ show({ n: range("Step", 0, 5, 1, 2), i: choice("Mode", ["A", "B"], 0) },
 
 Set `aria` on each shape. Plain DOM and SVG nodes also work. No network, secrets or invented data. Label assumptions.
 
-The reply must stand alone without the figure: answer first, then the reason, then what to try in the figure and what that shows. Do not repeat in prose what the figure already lists.
+The reply must stand alone without the figure: answer first, then the reason, then what to try in the figure and what that shows. Cut every table and list the figure already shows.

@@ -19,14 +19,15 @@ function surface(options, width) {
   if (z[0] === z[1]) z[1] = z[0] + 1;
   const camera = kit.keep({ turn: options.turn ?? -0.6, tilt: options.tilt ?? 0.55 });
   const view = camera.value;
+  // Teal is low and violet is high, which leaves colors 1 and 2 to the paths.
   const mix = (t) =>
     t < 0.5
-      ? `color-mix(in oklab, var(--c1) ${Math.round((1 - 2 * t) * 88)}%, var(--paper))`
-      : `color-mix(in oklab, var(--c2) ${Math.round((2 * t - 1) * 88)}%, var(--paper))`;
+      ? `color-mix(in oklab, var(--c6) ${Math.round((1 - 2 * t) * 80 + 4)}%, var(--paper))`
+      : `color-mix(in oklab, var(--c4) ${Math.round((2 * t - 1) * 80 + 4)}%, var(--paper))`;
   const level = (value) => Math.max(0, Math.min(1, (value - z[0]) / (z[1] - z[0])));
   const paths = (options.paths ?? []).map((path, i) => ({
     ...path,
-    paint: path.color ? color(path.color, "surface: path color") : ["var(--ink)", "var(--c5)", "var(--c3)"][i % 3],
+    paint: path.color ? color(path.color, "surface: path color") : ["var(--c2)", "var(--c1)", "var(--c5)"][i % 3],
     points: path.points.filter(([a, b]) => a >= x[0] && a <= x[1] && b >= y[0] && b <= y[1]),
   }));
   const dots = (options.dots ?? []).map(([a, b, label, c]) => ({
@@ -50,6 +51,49 @@ function surface(options, width) {
     });
     root.style.display = "block";
     const size = Math.min(W / 1.6, H / 1.45);
+
+    // Without a chosen angle, start where the surface hides least of the paths.
+    if (options.turn == null && !view.set && paths.length) {
+      const place = (turn, a, b, c) => {
+        const px = (a - x[0]) / (x[1] - x[0]) - 0.5;
+        const py = (b - y[0]) / (y[1] - y[0]) - 0.5;
+        const pz = (level(c) - 0.5) * 0.75;
+        const across = px * Math.cos(turn) - py * Math.sin(turn);
+        const away = px * Math.sin(turn) + py * Math.cos(turn);
+        return [
+          across,
+          pz * Math.cos(view.tilt) + away * Math.sin(view.tilt),
+          away * Math.cos(view.tilt) - pz * Math.sin(view.tilt),
+        ];
+      };
+      const all = paths.flatMap((path) => path.points);
+      const some = all.filter((_, i) => i % Math.ceil(all.length / 40) === 0);
+      let best = -1;
+      for (const turn of [-0.6, 0.6, -2.5, 2.5, -1.3, 1.3]) {
+        const nearest = new Map();
+        const cell = (u, v) => `${Math.round(u * 24)},${Math.round(v * 24)}`;
+        for (let i = 0; i <= N; i++)
+          for (let j = 0; j <= N; j++) {
+            const [u, v, depth] = place(
+              turn,
+              x[0] + ((x[1] - x[0]) * i) / N,
+              y[0] + ((y[1] - y[0]) * j) / N,
+              grid[i][j],
+            );
+            const key = cell(u, v);
+            nearest.set(key, Math.min(nearest.get(key) ?? Infinity, depth));
+          }
+        const seen = some.filter(([a, b]) => {
+          const [u, v, depth] = place(turn, a, b, f(a, b));
+          return depth <= (nearest.get(cell(u, v)) ?? Infinity) + 0.12;
+        }).length;
+        if (seen > best + some.length * 0.08) {
+          best = seen;
+          view.turn = turn;
+        }
+      }
+      view.set = true;
+    }
 
     function draw() {
       const [ct, st] = [Math.cos(view.turn), Math.sin(view.turn)];
@@ -98,7 +142,7 @@ function surface(options, width) {
             svg("path", {
               d: `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`,
               stroke: paint,
-              "stroke-width": 3,
+              "stroke-width": 3.5,
               "stroke-linecap": "round",
             }),
           ]);
@@ -274,11 +318,15 @@ function surface(options, width) {
     return root;
   }
 
-  const keys = paths.filter((p) => p.label).map((p) => ({ label: p.label, color: p.paint }));
+  const keys = kit.legend(paths.map((p) => ({ label: p.label, color: p.paint })));
+  const ramp = el("i", { className: "ramp" });
+  ramp.style.background = `linear-gradient(to right, ${[0, 0.25, 0.5, 0.75, 1].map(mix).join(", ")})`;
+  const short = (n) => number(Number(n.toPrecision(3)));
+  keys.append(el("span", {}, `${options.zLabel ?? "z"}  ${short(z[0])}`, ramp, short(z[1])));
   return el(
     "div",
     { className: "stack" },
-    ...(keys.length ? [kit.legend(keys)] : []),
+    keys,
     split(width, solid, map),
   );
 }
