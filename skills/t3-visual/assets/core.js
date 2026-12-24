@@ -155,11 +155,11 @@ const {
       play.replaceChildren(icon("M4 2.5v11l9-5.5z"));
       play.setAttribute("aria-label", "Play");
     };
-    const back = button("Previous step", "M11 3v10L4 8z", () => {
+    const back = button("Previous step", "M12 3v10L6 8zM3 3h2v10H3z", () => {
       stop();
       go(input.valueAsNumber - 1);
     });
-    const next = button("Next step", "M5 3v10l7-5z", () => {
+    const next = button("Next step", "M4 3v10l6-5zM11 3h2v10h-2z", () => {
       stop();
       go(input.valueAsNumber + 1);
     });
@@ -507,11 +507,22 @@ const {
     }
 
     // Puts each label beside its anchor, clear of earlier labels and anchors.
-    function labels(items, [left, top, right, bottom], blocks = []) {
+    // Lines are pixel polylines that labels should not cover.
+    function labels(items, [left, top, right, bottom], lines = []) {
       const overlap = (a, b) =>
         Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) *
         Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
-      const taken = [...blocks];
+      const taken = [];
+      const ink = [];
+      for (const line of lines)
+        for (let i = 1; i < line.length; i++) {
+          const [a, b] = [line[i - 1], line[i]];
+          const count = Math.min(200, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6));
+          for (let k = 0; k <= count; k++) {
+            const t = count ? k / count : 0;
+            ink.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+          }
+        }
       for (const { x, y } of items) taken.push([x - 6, y - 6, x + 6, y + 6]);
       return items
         .filter((item) => item.text)
@@ -527,6 +538,12 @@ const {
             [-1, 1],
             [0, -1.4],
             [0, 1.4],
+            [2.4, 0],
+            [-2.4, 0],
+            [2, -2],
+            [2, 2],
+            [-2, -2],
+            [-2, 2],
           ]) {
             const wantX = item.x + dx * 8 + (dx > 0 ? 0 : dx < 0 ? -w : -w / 2);
             const wantY = item.y + dy * 12 - 8;
@@ -534,7 +551,10 @@ const {
             const t = Math.min(bottom - 17, Math.max(top, wantY));
             const box = [l, t, l + w, t + 16];
             let cost = (Math.abs(l - wantX) + Math.abs(t - wantY)) * 4;
+            cost += Math.hypot(dx, dy) * 4;
             for (const other of taken) cost += overlap(box, other);
+            for (const [px, py] of ink)
+              if (px > l - 2 && px < l + w + 2 && py > t && py < t + 16) cost += 24;
             if (!best || cost < best.cost - 0.5) best = { cost, box };
           }
           taken.push(best.box);

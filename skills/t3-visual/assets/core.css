@@ -448,12 +448,45 @@ button:focus-visible,
   pointer-events: none;
 }
 
+.module-stack {
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+}
+
+summary {
+  color: var(--dim);
+  font: 12px var(--font-mono, ui-monospace, monospace);
+  cursor: pointer;
+}
+
+details[open] > summary {
+  margin-bottom: 6px;
+}
+
 .module {
   display: grid;
   gap: 14px;
   padding: 10px 12px 12px;
   border-radius: 10px;
   background: var(--soft);
+}
+
+.narrow {
+  gap: 10px;
+}
+
+.narrow .module-stack {
+  gap: 10px;
+}
+
+.narrow .module {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.narrow .module > b {
+  grid-column: 1 / -1;
 }
 
 .module > b {

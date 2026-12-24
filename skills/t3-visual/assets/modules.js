@@ -43,9 +43,22 @@ function modules(options, width) {
   };
   if (chosen) spread(chosen);
 
-  const board = el("div", { className: "modules" });
+  // Folders stand left to right in the order they call each other.
+  const rank = new Map(groups.map((group) => [group.name, 0]));
+  for (let pass = 1; pass < groups.length; pass++)
+    for (const { from, to } of edges) {
+      const [a, b] = [from.group, to.group].map(String);
+      if (a !== b && rank.get(b) <= rank.get(a) && rank.get(a) + 1 < groups.length)
+        rank.set(b, rank.get(a) + 1);
+    }
+  const ranks = [...new Set(rank.values())].sort((a, b) => a - b);
+  const room = Math.max(1, Math.min(options.cols ?? 4, Math.floor((W + 40) / 200)));
+  const columns = Math.min(room, ranks.length);
+  const board = el("div", { className: columns === 1 ? "modules narrow" : "modules" });
+  const stacks = Array.from({ length: columns }, () => el("div", { className: "module-stack" }));
+  board.append(...stacks);
   const chips = new Map();
-  for (const group of groups) {
+  for (const group of [...groups].sort((a, b) => rank.get(a.name) - rank.get(b.name))) {
     const box = el("div", { className: "module" }, el("b", {}, group.name));
     for (const file of group.files) {
       const chip = el(
@@ -72,14 +85,15 @@ function modules(options, width) {
       chips.set(file, chip);
       box.append(chip);
     }
-    board.append(box);
+    const place = ranks.indexOf(rank.get(group.name));
+    stacks[Math.floor((place * columns) / ranks.length)].append(box);
   }
 
   const wires = svg("svg", { "aria-hidden": "true" });
   board.prepend(wires);
   kit.mounted(() => {
     const frame = board.getBoundingClientRect();
-    if (!frame.width) return;
+    if (!frame.width || columns === 1) return;
     wires.setAttribute("width", frame.width);
     wires.setAttribute("height", frame.height);
     const box = (file) => {
@@ -90,6 +104,7 @@ function modules(options, width) {
       const hot = (e) => (e.from === chosen || e.to === chosen ? 1 : 0);
       return hot(a) - hot(b);
     });
+    let lane = 0;
     for (const { from, to } of sorted) {
       if (from === to) continue;
       const hot = from === chosen || to === chosen;
@@ -118,7 +133,7 @@ function modules(options, width) {
           turn = down ? 90 : -90;
         } else {
           const side = Math.max(a.r, b.r);
-          const out = Math.min(frame.width - 3, side + 18);
+          const out = Math.min(frame.width + 6, side + 12 + 6 * (lane++ % 4));
           const [y1, y2] = [(a.t + a.b) / 2, (b.t + b.b) / 2];
           d = `M${a.r} ${y1}C${out} ${y1} ${out} ${y2} ${b.r + 7} ${y2}`;
           tip = [b.r, y2];
@@ -136,6 +151,15 @@ function modules(options, width) {
       );
     }
   });
+
+  function source({ id, source: text }) {
+    const [body, lines] = Array.isArray(text) && Array.isArray(text[1]) ? text : [text];
+    const block = code(body, lines);
+    if (block.querySelectorAll("span, mark").length <= 8) return block;
+    const fold = el("details", { open: state.value.source === true }, el("summary", {}, id), block);
+    fold.addEventListener("toggle", () => state.store({ ...state.value, source: fold.open }));
+    return fold;
+  }
 
   const detail = el("div", { className: "module-detail" });
   detail.setAttribute("role", "status");
@@ -161,13 +185,10 @@ function modules(options, width) {
         el("p", { className: "note" }, el("strong", {}, chosen.id), chosen.about ? " · " : "", ...rich(chosen.about)),
         line("→", chosen.uses, "to", "var(--c1)"),
         line("←", chosen.users, "from", "var(--c2)"),
-        chosen.source &&
-          (Array.isArray(chosen.source) && Array.isArray(chosen.source[1])
-            ? code(...chosen.source)
-            : code(chosen.source)),
+        chosen.source && source(chosen),
       ].filter(Boolean),
     );
   }
-  board.style.gridTemplateColumns = `repeat(${Math.max(1, Math.min(options.cols ?? 3, groups.length, Math.floor((W + 34) / 190)))}, minmax(0, 1fr))`;
+  board.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
   return el("div", { className: "stack" }, board, ...(chosen ? [detail] : []));
 }

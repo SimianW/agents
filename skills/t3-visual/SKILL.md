@@ -3,7 +3,12 @@ name: t3-visual
 description: In T3 Code, show how something behaves instead of only telling. Use before explaining why or how, when the reader would have to replay steps, state, shape, timing, proportions or links in their head. Skip facts, commands, edits and text-only requests.
 ---
 
-First name the one thing the reader pictures wrongly. Draw that thing, from real values, with their expectation or the alternative visible beside it. Open on the moment it goes wrong. One figure usually beats three. Use `split` to set code or the alternative beside a small figure. Add a control only when moving it changes the conclusion.
+First name the one thing the reader pictures wrongly. Draw that, with their expectation or the alternative beside it, and open on the moment it goes wrong. One figure usually beats three. Then hold it to these:
+
+- **Their own case.** Do not only replay the given input. Let the reader switch to an input that behaves, and to one that takes the other branch.
+- **One set of numbers.** Every number and claim in the reply can be seen or set in the figure. Compute both from the same code. Run any extra example before you mention it, and check that it shows what you say.
+- **No skipped step.** One frame per change, above all where they guessed wrong. At a choice, show the options not taken with their values.
+- **Follow it to the end.** No control position may leave the picture unchanged, stale or off the edge. Captions change with the state.
 
 Pipe a quoted heredoc to `node <skill-dir>/scripts/build.mjs`, and load T3 `html_preview` and `html_render` in that same turn. Write only the view, in the reader's language. The API below is complete, so never read the assets or the generated bundle. Preview the printed path, look at it, fix what is wrong, then `html_render` it with a title and the preview's contentHeight. If building keeps failing, answer in text.
 

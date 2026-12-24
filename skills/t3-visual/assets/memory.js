@@ -52,6 +52,7 @@ function memory(options, width) {
           names,
           cell,
           title: options.titles?.[id] ?? (list ? "list" : "object"),
+          wide: textWidth(options.titles?.[id] ?? "", SMALL) + 6,
           w: list
             ? Math.max(30, cell.reduce((a, b) => a + b, 0))
             : names + Math.max(26, ...cell) + 26,
@@ -83,7 +84,7 @@ function memory(options, width) {
   const gap = Math.max(34, Math.min(64, W * 0.09));
   const deepest = Math.max(0, ...order.map((o) => o.depth));
   const cols = Array.from({ length: deepest + 1 }, (_, d) =>
-    Math.max(0, ...order.filter((o) => o.depth === d).map((o) => o.w)),
+    Math.max(0, ...order.filter((o) => o.depth === d).map((o) => Math.max(o.w, o.wide))),
   );
   const wide = base + cols.reduce((sum, c) => sum + c + gap, 0) + 4;
   const stacked = wide > W;
@@ -109,7 +110,7 @@ function memory(options, width) {
   }
   const w = Math.max(
     base + 4,
-    ...order.map((o) => o.x + o.w + 4),
+    ...order.map((o) => o.x + Math.max(o.w, o.wide) + 4),
     ...(stacked ? [Math.max(0, ...order.map((o) => o.x + o.w)) + 26] : []),
   );
   const h = Math.max(y - 12, tail + 22);

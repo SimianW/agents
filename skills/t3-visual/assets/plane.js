@@ -24,6 +24,7 @@ function plane(options, width) {
   root.style.display = "block";
   root.style.margin = "0 auto";
   const names = [];
+  const inked = [];
   const keys = [];
   const label = (point, text, paint, away) => {
     const [lx, ly] = at(point);
@@ -96,7 +97,7 @@ function plane(options, width) {
     );
     const mesh = svg("g", {
       stroke: "var(--c1)",
-      "stroke-opacity": 0.55,
+      "stroke-opacity": 0.3,
       "stroke-width": 1,
     });
     for (let i = -reach; i <= reach; i++)
@@ -116,6 +117,7 @@ function plane(options, width) {
   for (const shape of options.shapes ?? []) {
     const { points, dash } = shape;
     const paint = color(shape.color ?? 1, "plane: shape color");
+    inked.push([...points, points[0]].map(at));
     root.append(
       svg("path", {
         d: path(points, true),
@@ -149,6 +151,7 @@ function plane(options, width) {
   }
   for (const line of options.lines ?? []) {
     const paint = color(line.color ?? 1, "plane: line color");
+    inked.push(line.points.map(at));
     root.append(
       svg("path", {
         d: path(line.points),
@@ -165,6 +168,7 @@ function plane(options, width) {
     const paint = color(c ?? (i % 6) + 1, "plane: vector color");
     const end = [fromX + vx, fromY + vy];
     root.append(kit.arrow(...at([fromX, fromY]), ...at(end), paint));
+    inked.push([at([fromX, fromY]), at(end)]);
     label(end, text, paint, [Math.sign(vx) || 1, -Math.sign(vy) || -1]);
   });
   for (const [px, py, text, c, open] of options.dots ?? []) {
@@ -182,7 +186,7 @@ function plane(options, width) {
     );
     label([px, py], text, paint);
   }
-  root.append(...kit.labels(names, [0, 0, w, h]));
+  root.append(...kit.labels(names, [0, 0, w, h], inked));
 
   for (const value of options.drag ?? []) {
     const { grab } = value;

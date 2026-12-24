@@ -168,34 +168,56 @@ function surface(options, width) {
         names.push({ x: p[0], y: p[1], text: label && String(label) });
       }
       parts.sort((p, q) => q[0] - p[0]);
-      const ends = [
-        [x[1], y[0], options.xLabel ?? "x"],
-        [x[0], y[1], options.yLabel ?? "y"],
-      ];
-      const origin = spot(x[0], y[0], z[0]);
-      const axes = ends.flatMap(([a, b, name]) => {
-        const p = spot(a, b, z[0]);
-        const len = Math.hypot(p[0] - origin[0], p[1] - origin[1]) || 1;
-        return [
-          svg("path", { d: `M${origin[0]} ${origin[1]}L${p[0]} ${p[1]}`, stroke: "var(--dim)" }),
-          svg(
+      // Axes run along the two edges nearest the reader.
+      const corner = [
+        [x[0], y[0]],
+        [x[1], y[0]],
+        [x[0], y[1]],
+        [x[1], y[1]],
+      ].sort((p, q) => spot(...p, z[0])[2] - spot(...q, z[0])[2])[0];
+      const center = spot((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, z[0]);
+      const axes = [
+        [[x[0], corner[1]], [x[1], corner[1]], options.xLabel ?? "x", x],
+        [[corner[0], y[0]], [corner[0], y[1]], options.yLabel ?? "y", y],
+      ].flatMap(([from, to, name, ends]) => {
+        const [p, q] = [spot(...from, z[0]), spot(...to, z[0])];
+        const push = (v, by) => {
+          const [dx, dy] = [v[0] - center[0], v[1] - center[1]];
+          const far = Math.hypot(dx, dy) || 1;
+          return [v[0] + (dx / far) * by, v[1] + (dy / far) * by + 4];
+        };
+        const write = (v, value, by, bold) => {
+          const [tx, ty] = push(v, by);
+          return svg(
             "text",
             {
-              x: p[0] + ((p[0] - origin[0]) / len) * 12,
-              y: p[1] + ((p[1] - origin[1]) / len) * 12 + 4,
+              x: tx,
+              y: ty,
               "text-anchor": "middle",
-              "font-size": 12,
-              fill: "var(--dim)",
+              "font-size": bold ? 13 : 11,
+              "font-weight": bold ? 600 : 400,
+              fill: bold ? "var(--ink)" : "var(--dim)",
             },
-            name,
-          ),
+            value,
+          );
+        };
+        const shift = (v, w, t) => [v[0] + (w[0] - v[0]) * t, v[1] + (w[1] - v[1]) * t];
+        return [
+          svg("path", { d: `M${p[0]} ${p[1]}L${q[0]} ${q[1]}`, stroke: "var(--dim)" }),
+          write(shift(p, q, 0.12), number(ends[0]), 12),
+          write(shift(p, q, 0.5), name, 13, true),
+          write(shift(p, q, 0.88), number(ends[1]), 12),
         ];
       });
       root.replaceChildren(
         ...axes,
         ...parts.map((p) => p[1]),
         ...ghosts,
-        ...kit.labels(names, [0, 0, W, H]),
+        ...kit.labels(
+          names,
+          [0, 0, W, H],
+          paths.map(({ points }) => points.map(([a, b]) => spot(a, b, f(a, b)))),
+        ),
       );
     }
     let last;
@@ -314,7 +336,11 @@ function surface(options, width) {
       );
       names.push({ x: px(a), y: py(b), text: label && String(label) });
     }
-    root.append(...kit.labels(names, [pad.l, pad.t, pad.l + w, pad.t + h]));
+    root.append(...kit.labels(
+        names,
+        [pad.l, pad.t, pad.l + w, pad.t + h],
+        paths.map(({ points }) => points.map(([a, b]) => [px(a), py(b)])),
+      ));
     return root;
   }
 

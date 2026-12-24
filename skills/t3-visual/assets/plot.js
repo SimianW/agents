@@ -246,6 +246,9 @@ function plot(options, width) {
     ...line,
     stroke: color(line.color ?? (i % 6) + 1),
   }));
+  const edges = dots.filter(
+    ([px, py]) => px >= x.lo && px <= x.hi && (py < y.lo || py > y.hi),
+  );
   const marks = dots
     .map(([px, py, label, c, open]) => ({
       data: [px, py],
@@ -434,6 +437,34 @@ function plot(options, width) {
         "stroke-width": 2,
       }),
     );
+
+  for (const [px, py, label, c] of edges) {
+    const up = py > y.hi;
+    const paint = color(c ?? 1);
+    const cx = left + x.at(px);
+    const cy = up ? top + 2 : top + plotH - 2;
+    const s = up ? 1 : -1;
+    const text = fit(
+      `${label == null ? "" : label + " "}${up ? "↑" : "↓"} ${String(Number(py.toPrecision(3))).replace("-", "−")}`,
+      plotW - 4,
+    );
+    const w = textWidth(text);
+    chart.append(
+      svg("path", { d: `M${cx} ${cy}l6 ${10 * s}h-12z`, fill: paint }),
+      svg(
+        "text",
+        {
+          x: cx + 10 + w > left + plotW ? cx - 10 - w : cx + 10,
+          y: cy + (up ? 11 : -3),
+          fill: "var(--ink)",
+          stroke: "var(--paper)",
+          "stroke-width": 4,
+          "paint-order": "stroke",
+        },
+        text,
+      ),
+    );
+  }
 
   const placed = [];
   const overlap = (a, b) =>
