@@ -3,7 +3,7 @@
 
 /poteto-mode or $poteto-mode turns it on, "/poteto-mode off" turns it off. While it is on, every
 prompt carries a short reminder instead of the full skill. State is one empty file per session.
-In T3 Code the agent also marks the thread title with a potato, which the Molt theme turns into a badge.
+In T3 Code the agent also marks the thread title with a potato.
 """
 import json
 import os

@@ -17,7 +17,7 @@ The [previous profile](archive/simian/) is outside discovery. Existing lead hook
 | `skills/<name>/` | Codex directly; Claude Code through the symlinks `~/.claude/skills/<name>`; Antigravity through the symlink `~/.gemini/config/skills` |
 | `bin/sync`, `systemd/`, `launchd/` | the timer (Linux) or launchd agent (macOS) that pulls this repo every 10 minutes |
 | `bin/session-check` | the SessionStart hook of Claude Code and Codex |
-| `bin/poteto-sticky` | the UserPromptSubmit hook of Claude Code and Codex: `/poteto-mode` (or `$poteto-mode`) stays on for the session until `/poteto-mode off`, and in T3 Code the thread title gets a 🥔, which the Molt theme shows as a composer badge; test with `bin/test-poteto-sticky` |
+| `bin/poteto-sticky` | the UserPromptSubmit hook of Claude Code and Codex: `/poteto-mode` (or `$poteto-mode`) stays on for the session until `/poteto-mode off`, and in T3 Code the thread title starts with 🥔 while it is on; test with `bin/test-poteto-sticky` |
 | `bin/check-text`, `.github/workflows/check.yml` | CI on every PR and push to `main`: skill frontmatter, skill names, `~/.agents` paths and relative links, the Claude import, and the active pstack manifest; run `bin/check-text` before you push |
 | `machine.md` | not tracked; facts and rules for this machine only (access, local page address, tools and paths), imported by `AGENTS.md` ("This machine") |
 | `machine.example.md` | the headings a `machine.md` starts from |
