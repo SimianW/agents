@@ -65,10 +65,19 @@ Every PR has one diagram under `What changed` that explains the change itself: w
 | What you get depends on what happened earlier | `stateDiagram-v2` |
 | Which code calls or owns which | `flowchart` |
 
-- Show old and new in one diagram. Mark each removed step `−` and each added one `+`, with red and green as well where Mermaid allows it.
+- Show old and new in one diagram. Mark each removed step `−` and each added one `+`, and color them with exactly these lines. GitHub draws the text light in dark mode and dark in light mode, so a color has to be translucent or an outline for the text to show in both:
+
+  ```text
+  rect rgba(248, 81, 73, 0.15)                 sequenceDiagram: around Before
+  rect rgba(46, 160, 67, 0.15)                 sequenceDiagram: around After
+  style A stroke:#f85149,stroke-dasharray:5    flowchart: removed box A
+  style B stroke:#2da44e                       flowchart: added box B
+  ```
 - Draw only the changed parts and their direct neighbors, about 10 boxes or messages at most. A PR with separate changes gets one small diagram for each.
 - Take every step from the code, a test or a run, and use the names a reader finds in the diff.
-- Open the PR on GitHub, scroll to the diagram and look at it: GitHub draws it only on screen, and broken Mermaid shows as an error box.
+- After opening the PR or editing its body, check the diagram twice:
+  1. `gh pr view <n> --json body -q .body | grep -nE 'rect (rgb\(|#|[a-z]+$)|fill:|[ ,]color:'` prints nothing. A line it prints is a color that hides text in one of the themes.
+  2. Open the PR on GitHub, scroll to the diagram and look at it: every label is readable, no box sits under the zoom buttons in the bottom right corner, and there is no error box. GitHub draws it only on screen.
 
 ## Evidence
 
