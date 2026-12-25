@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""UserPromptSubmit hook for Claude Code and Codex: keeps poteto-mode on for a whole session.
+
+/poteto-mode or $poteto-mode turns it on, "/poteto-mode off" turns it off. While it is on, every
+prompt carries a short reminder instead of the full skill. State is one empty file per session.
+In T3 Code the agent also marks the thread title with a potato, which the Molt theme turns into a badge.
+"""
+import json
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "poteto-mode"
+SKILL = "~/.agents/skills/poteto-mode/SKILL.md"
+# "/name" invokes a skill only at the start of a text block; "$name" works anywhere.
+CALL = re.compile(r"(?:^[ \t]*/|(?<!\S)\$)poteto-mode(?![\w-])(?:[ \t]+(off)\b)?", re.M | re.I)
+MAX_AGE = 30 * 86400
+
+
+def main():
+    data = json.load(sys.stdin)
+    session = data.get("session_id") or ""
+    if not re.fullmatch(r"[\w-]+", session):
+        return
+    flag = STATE / session
+    calls = CALL.findall(data.get("prompt") or "")
+    if calls and calls[-1]:
+        flag.unlink(missing_ok=True)
+        print("The user turned poteto-mode off. Stop following it from this message on, "
+              "including the skill text this message may load. If you have T3 Code's `t3_thread_update`, "
+              "rename this thread (no threadId needed) to the title you gave it, without the leading `🥔 `.")
+        return
+    turned_on = calls and not flag.exists()
+    if calls:
+        STATE.mkdir(parents=True, exist_ok=True)
+        for old in STATE.iterdir():
+            if time.time() - old.stat().st_mtime > MAX_AGE:
+                old.unlink(missing_ok=True)
+    elif not flag.exists():
+        return
+    flag.touch()
+    print("poteto-mode is on for this whole session, until the user sends `/poteto-mode off`. "
+          f"Follow {SKILL} for this message too. If its full text is not in your context, "
+          "for example after compaction, read it before you act.")
+    if turned_on:
+        print("If you have T3 Code's `t3_thread_update`, rename this thread now (no threadId needed) to `🥔 ` plus a short title that "
+              "fits it, and while the mode is on, retitle only with `rename` and keep the `🥔 `.")
+
+
+try:
+    main()
+except Exception as error:  # a broken reminder must never block the user's prompt
+    print(f"poteto-sticky: {error}", file=sys.stderr)

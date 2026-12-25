@@ -1,0 +1,26 @@
+#!/bin/sh
+# Drives bin/poteto-sticky through one session with a throwaway state folder.
+set -eu
+hook="$(dirname "$0")/poteto-sticky"
+XDG_STATE_HOME=$(mktemp -d); export XDG_STATE_HOME
+trap 'rm -rf "$XDG_STATE_HOME"' EXIT
+check() { # session, prompt as JSON text, expected: on | off | silent
+  out=$(printf '{"session_id":"%s","prompt":"%s"}' "$1" "$2" | python3 "$hook")
+  case "$out" in "") got=silent ;; *"turned poteto-mode off"*) got=off ;; *) got=on ;; esac
+  [ "$got" = "$3" ] || { echo "FAIL [$1] $2: expected $3, got $got"; exit 1; }
+}
+check a 'hello' silent
+check a 'read ~/.agents/skills/poteto-mode/SKILL.md' silent
+check a 'what does /poteto-mode do?' silent
+check a '/poteto-mode-x go' silent
+check a '/poteto-mode fix it' on
+check a 'next' on
+check b 'next' silent
+check a '/poteto-mode off' off
+check a 'next' silent
+check b 'please use $poteto-mode here' on
+check b 'fix this:\n/poteto-mode' on
+check b '$poteto-mode off' off
+check b '/poteto-mode offline cache bug' on
+check '../evil' '/poteto-mode' silent
+echo "poteto-sticky: ok"
