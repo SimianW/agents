@@ -72,12 +72,13 @@ Every PR has one diagram under `What changed` that explains the change itself: w
   rect rgba(46, 160, 67, 0.15)                 sequenceDiagram: around After
   style A stroke:#f85149,stroke-dasharray:5    flowchart: removed box A
   style B stroke:#2da44e                       flowchart: added box B
+  linkStyle 0 stroke:#2da44e                   flowchart: added arrow, counted from 0
   ```
 - Draw only the changed parts and their direct neighbors, about 10 boxes or messages at most. A PR with separate changes gets one small diagram for each.
 - Take every step from the code, a test or a run, and use the names a reader finds in the diff.
 - After opening the PR or editing its body, check the diagram twice:
   1. `gh pr view <n> --json body -q .body | grep -nE 'rect (rgb\(|#|[a-z]+$)|fill:|[ ,]color:'` prints nothing. A line it prints is a color that hides text in one of the themes.
-  2. Open the PR on GitHub, scroll to the diagram and look at it: every label is readable, no box sits under the zoom buttons in the bottom right corner, and there is no error box. GitHub draws it only on screen.
+  2. Open the PR on GitHub, scroll to the diagram and look at it: every label is readable, no box sits under the zoom buttons in the bottom right corner (a `flowchart TB` that ends in one box leaves it free), and there is no error box. GitHub draws it only on screen.
 
 ## Evidence
 
