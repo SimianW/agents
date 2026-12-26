@@ -10,7 +10,9 @@ Checks (one failure line each, exit 1 on any):
                and allowed by name; `<placeholder>` paths are skipped, globs must match).
   link         every relative Markdown link resolves (file and, for #anchors, heading).
   import       claude/CLAUDE.md imports `@~/.agents/AGENTS.md`.
-  upstream     active skill inventory matches the pinned pstack snapshot plus our `local` skills.
+  upstream     active skill inventory matches the pinned pstack snapshot plus our `local` and
+               `vendored` skills.
+Vendored skills are third-party text: only their frontmatter and inventory are checked.
 Archived skills and upstream guides are not active steering instructions.
 Stdlib only. Usage: bin/check-text [repo-root]  (default: this script's parent's parent).
 """
@@ -247,10 +249,13 @@ def check_claude_import():
         fail("import", "claude/CLAUDE.md", "no line `@~/.agents/AGENTS.md`; Claude Code would not load AGENTS.md")
 
 
-def check_upstream_list(skills):
+def load_manifest():
     with open(os.path.join(ROOT, "pstack.json"), encoding="utf-8") as fh:
-        manifest = json.load(fh)
-    expected = set(manifest["skills"]) | set(manifest["local"])
+        return json.load(fh)
+
+
+def check_upstream_list(skills, manifest):
+    expected = set(manifest["skills"]) | set(manifest["local"]) | set(manifest["vendored"])
     if skills != expected:
         fail("upstream", "skills", f"missing {sorted(expected-skills)}, extra {sorted(skills-expected)}")
 
@@ -258,13 +263,15 @@ def check_upstream_list(skills):
 def main():
     folders = skill_folders()
     skills = {f for f, has in folders.items() if has}
-    files = [f for f in tracked_md() if not f.startswith(("archive/", "docs/", "PSTACK.md"))]
+    manifest = load_manifest()
+    skip = ("archive/", "docs/", "PSTACK.md") + tuple(f"skills/{n}/" for n in manifest["vendored"])
+    files = [f for f in tracked_md() if not f.startswith(skip)]
     check_frontmatter(folders)
     check_skill_refs(files, skills)
     check_agents_paths(files)
     check_links(files)
     check_claude_import()
-    check_upstream_list(skills)
+    check_upstream_list(skills, manifest)
     for e in errors:
         print(e)
     print(f"check-text: {len(files)} files, {len(skills)} skills, {len(errors)} problem(s)", file=sys.stderr)

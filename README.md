@@ -8,6 +8,14 @@ Imported [cursor/plugins, pstack 0.15.51](https://github.com/cursor/plugins/tree
 
 The [previous profile](archive/simian/) is outside discovery. Existing lead hooks exit silently. To roll back across machines, revert the switch commit on main, push and run sync on each machine. After reverting, remove only the two Claude agent symlinks pointing to the removed files in this repo. Restore any locally parked skills from the machine's backups/pre-poteto/skills folder before the last sync. Keep local skills outside skills/ during the trial, except those `pstack.json` lists under `local`.
 
+Vendored frontend skills, listed under `vendored` in `pstack.json`. To update one, replace its folder with a reviewed upstream copy and reapply the local change.
+
+| Skill | Source | License | Local change |
+|---|---|---|---|
+| `impeccable` | [pbakaus/impeccable](https://github.com/pbakaus/impeccable/tree/baf94cc174f06237455ae511b7c0fff5ee38390f/.agents/skills/impeccable) | Apache-2.0 | Runs only when invoked: `disable-model-invocation` in `SKILL.md`, `allow_implicit_invocation: false` in `agents/openai.yaml` |
+| `animate` | [emilkowalski/skills](https://github.com/emilkowalski/skills/tree/82d613b20ae1ef6e8c1951232d8f8edabf784f95/skills/animate) | MIT | None |
+| `remotion-best-practices` | [remotion-dev/skills](https://github.com/remotion-dev/skills/tree/2d814248b8204fd4ee081ec67a8d334f020a3b88/skills/remotion-best-practices) | [Remotion License](https://github.com/remotion-dev/remotion/blob/main/LICENSE.md) | None |
+
 | Path | Read by |
 |---|---|
 | `AGENTS.md` | Claude Code through `@~/.agents/AGENTS.md` in `claude/CLAUDE.md`; Codex through the symlink `~/.codex/AGENTS.md`; Antigravity through the symlink `~/.gemini/AGENTS.md` |
