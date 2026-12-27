@@ -4,6 +4,9 @@
 Checks (one failure line each, exit 1 on any):
   frontmatter  every skills/<name>/SKILL.md has `name` equal to <name> and a `description`
                of at most 1,024 bytes.
+  invocation   a skill hidden from Claude Code (`disable-model-invocation: true` in SKILL.md) is
+               hidden from Codex too (`allow_implicit_invocation: false` in agents/openai.yaml),
+               and the other way round.
   skill-ref    every skill the text names in backticks as a skill (`/x`, "the `x` skill",
                "run `x`", ...) is a folder in skills/.
   path         every `~/.agents/...` path resolves inside the repo (machine.md is git-ignored
@@ -123,6 +126,20 @@ def check_frontmatter(folders):
             fail("frontmatter", where, f"description is {len(desc.encode('utf-8'))} bytes (max {DESC_MAX})")
     for folder in sorted(f for f, has in folders.items() if not has):
         fail("frontmatter", f"skills/{folder}", "skill folder has no SKILL.md")
+
+
+def check_invocation(skills):
+    for name in sorted(skills):
+        folder = os.path.join(ROOT, "skills", name)
+        with open(os.path.join(folder, "SKILL.md"), encoding="utf-8") as fh:
+            claude = (parse_frontmatter(fh.read()) or {}).get("disable-model-invocation") == "true"
+        sidecar, codex = os.path.join(folder, "agents", "openai.yaml"), False
+        if os.path.isfile(sidecar):
+            with open(sidecar, encoding="utf-8") as fh:
+                codex = re.search(r"^  allow_implicit_invocation: false\s*$", fh.read(), re.M) is not None
+        if claude != codex:
+            hidden, shown = ("Claude Code", "Codex") if claude else ("Codex", "Claude Code")
+            fail("invocation", f"skills/{name}", f"hidden from {hidden} but not from {shown}")
 
 
 # ---------- text scanning helpers ----------
@@ -267,6 +284,7 @@ def main():
     skip = ("archive/", "docs/", "PSTACK.md") + tuple(f"skills/{n}/" for n in manifest["vendored"])
     files = [f for f in tracked_md() if not f.startswith(skip)]
     check_frontmatter(folders)
+    check_invocation(skills)
     check_skill_refs(files, skills)
     check_agents_paths(files)
     check_links(files)
