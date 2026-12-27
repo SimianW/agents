@@ -2,7 +2,7 @@
 """Keeps poteto-mode on for a whole session: the UserPromptSubmit hook of Claude Code and Codex, and the
 PreInvocation hook of Antigravity.
 
-/poteto-mode or $poteto-mode turns it on, "/poteto-mode off" turns it off. While it is on, every
+/poteto-mode or $poteto-mode anywhere in a prompt turns it on, "/poteto-mode off" turns it off. While it is on, every
 prompt carries a short reminder instead of the full skill. State is one empty file per session.
 The custom T3 Code frontend copies CALL to show the mode in its composer, so change both together.
 
@@ -18,8 +18,9 @@ from pathlib import Path
 
 STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "poteto-mode"
 SKILL = "~/.agents/skills/poteto-mode/SKILL.md"
-# "/name" invokes a skill only at the start of a text block; "$name" works anywhere.
-CALL = re.compile(r"(?:^[ \t]*/|(?<!\S)\$)poteto-mode(?![\w-])(?:[ \t]+(off)\b)?", re.M | re.I)
+# A call counts anywhere in the prompt, also right against Chinese text. A path such as
+# skills/poteto-mode/SKILL.md, a longer name and anything quoted or in backticks do not.
+CALL = re.compile(r"""(?<![A-Za-z0-9_./~\\$`'"-])[/$]poteto-mode(?![A-Za-z0-9_/`'"-]|\.[A-Za-z0-9])(?:[ \t]+(off)(?![A-Za-z0-9_-]))?""", re.I | re.A)
 MAX_AGE = 30 * 86400
 
 

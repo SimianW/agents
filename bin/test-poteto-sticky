@@ -11,7 +11,10 @@ check() { # session, prompt as JSON text, expected: on | off | silent
 }
 check a 'hello' silent
 check a 'read ~/.agents/skills/poteto-mode/SKILL.md' silent
-check a 'what does /poteto-mode do?' silent
+check a 'open skills/poteto-mode and `/poteto-mode` please' silent
+check m 'fix it with /poteto-mode please' on
+check m 'then turn /poteto-mode off again' off
+check m '帮我用/poteto-mode改一下' on
 check a '/poteto-mode-x go' silent
 check a '/poteto-mode fix it' on
 check a 'next' on
