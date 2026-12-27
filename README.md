@@ -26,7 +26,7 @@ Vendored frontend skills, listed under `vendored` in `pstack.json`. To update on
 | `bin/sync`, `systemd/`, `launchd/` | the timer (Linux) or launchd agent (macOS) that pulls this repo every 10 minutes |
 | `bin/session-check` | the SessionStart hook of Claude Code, Codex and Antigravity |
 | `antigravity/hooks.json` | Antigravity, through the `agents` entry `bin/sync` writes into `~/.gemini/config/hooks.json`; Antigravity in T3 Code, through a symlink `bin/sync` adds to each T3 profile |
-| `bin/poteto-sticky` | the UserPromptSubmit hook of Claude Code and Codex, and the PreInvocation hook of Antigravity: `/poteto-mode` (or `$poteto-mode`) stays on for the session until `/poteto-mode off`, and in T3 Code the thread title starts with 🥔 while it is on; test with `bin/test-poteto-sticky` |
+| `bin/poteto-sticky` | the UserPromptSubmit hook of Claude Code and Codex, and the PreInvocation hook of Antigravity: `/poteto-mode` (or `$poteto-mode`) stays on for the session until `/poteto-mode off`; test with `bin/test-poteto-sticky` |
 | `bin/check-text`, `.github/workflows/check.yml` | CI on every PR and push to `main`: skill frontmatter, skill names, `~/.agents` paths and relative links, the Claude import, and the active pstack manifest; run `bin/check-text` before you push |
 | `machine.md` | not tracked; facts and rules for this machine only (access, local page address, tools and paths), imported by `AGENTS.md` ("This machine") |
 | `machine.example.md` | the headings a `machine.md` starts from |
