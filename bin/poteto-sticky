@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""UserPromptSubmit hook for Claude Code and Codex: keeps poteto-mode on for a whole session.
+"""Keeps poteto-mode on for a whole session: the UserPromptSubmit hook of Claude Code and Codex, and the
+PreInvocation hook of Antigravity.
 
 /poteto-mode or $poteto-mode turns it on, "/poteto-mode off" turns it off. While it is on, every
 prompt carries a short reminder instead of the full skill. State is one empty file per session.
 In T3 Code the agent also marks the thread title with a potato.
+
+Antigravity sends `conversationId` and `lastUserInput`, wants JSON back, and runs the hook before every
+model call, so only the first call of a turn counts. T3 Code puts its own instructions before the user's text there.
 """
 import json
 import os
@@ -19,19 +23,17 @@ CALL = re.compile(r"(?:^[ \t]*/|(?<!\S)\$)poteto-mode(?![\w-])(?:[ \t]+(off)\b)?
 MAX_AGE = 30 * 86400
 
 
-def main():
-    data = json.load(sys.stdin)
-    session = data.get("session_id") or ""
+def reminder(session, prompt):
+    """The text to add to this prompt, or None."""
     if not re.fullmatch(r"[\w-]+", session):
-        return
+        return None
     flag = STATE / session
-    calls = CALL.findall(data.get("prompt") or "")
+    calls = CALL.findall(prompt)
     if calls and calls[-1]:
         flag.unlink(missing_ok=True)
-        print("The user turned poteto-mode off. Stop following it from this message on, "
-              "including the skill text this message may load. If you have T3 Code's `t3_thread_update`, "
-              "rename this thread (no threadId needed) to the title you gave it, without the leading `🥔 `.")
-        return
+        return ("The user turned poteto-mode off. Stop following it from this message on, "
+                "including the skill text this message may load. If you have T3 Code's `t3_thread_update`, "
+                "rename this thread (no threadId needed) to the title you gave it, without the leading `🥔 `.")
     turned_on = calls and not flag.exists()
     if calls:
         STATE.mkdir(parents=True, exist_ok=True)
@@ -39,14 +41,31 @@ def main():
             if time.time() - old.stat().st_mtime > MAX_AGE:
                 old.unlink(missing_ok=True)
     elif not flag.exists():
-        return
+        return None
     flag.touch()
-    print("poteto-mode is on for this whole session, until the user sends `/poteto-mode off`. "
-          f"Follow {SKILL} for this message too. If its full text is not in your context, "
-          "for example after compaction, read it before you act.")
+    text = ("poteto-mode is on for this whole session, until the user sends `/poteto-mode off`. "
+            f"Follow {SKILL} for this message too. If its full text is not in your context, "
+            "for example after compaction, read it before you act.")
     if turned_on:
-        print("If you have T3 Code's `t3_thread_update`, rename this thread now (no threadId needed) to `🥔 ` plus a short title that "
-              "fits it, and while the mode is on, retitle only with `rename` and keep the `🥔 `.")
+        text += ("\nIf you have T3 Code's `t3_thread_update`, rename this thread now (no threadId needed) to `🥔 ` plus a short title that "
+                 "fits it, and while the mode is on, retitle only with `rename` and keep the `🥔 `.")
+    return text
+
+
+def main():
+    data = json.load(sys.stdin)
+    if "conversationId" not in data:
+        text = reminder(data.get("session_id") or "", data.get("prompt") or "")
+        if text:
+            print(text)
+        return
+    text = None
+    try:
+        if not data.get("invocationNum"):
+            prompt = (data.get("lastUserInput") or "").rpartition("</t3_code_instructions>")[2]
+            text = reminder(data["conversationId"], prompt)
+    finally:
+        print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": text}}]} if text else {}))
 
 
 try:

@@ -15,3 +15,4 @@ jobs:
           python-version: "3.12"
       - run: bin/check-text
       - run: bin/test-sync
+      - run: bin/test-poteto-sticky

@@ -9,7 +9,10 @@ git init -q --bare "$home/origin"
 git clone -q "$home/origin" "$home/.agents"
 a=$home/.agents
 l=$home/.claude/skills
-mkdir -p "$a/skills/work-mode/scripts" "$a/skills/poteto-mode" "$a/agents" "$l" "$home/.claude/agents"
+mkdir -p "$a/skills/work-mode/scripts" "$a/skills/poteto-mode" "$a/agents" "$a/antigravity" "$l" "$home/.claude/agents" \
+  "$home/.gemini/config" "$home/.t3/userdata/providers/antigravity/p/config"
+cp antigravity/hooks.json "$a/antigravity/hooks.json"
+echo '{"other":{"Stop":[]}}' > "$home/.gemini/config/hooks.json"
 touch "$a/AGENTS.md" "$a/skills/poteto-mode/SKILL.md" "$a/agents/poteto-agent.md" "$a/agents/comment-sicko.md"
 git -C "$a" add .
 git -C "$a" -c user.email=test@example.org -c user.name=test commit -qm fixture
@@ -25,5 +28,11 @@ test "$l/poteto-mode" -ef "$a/skills/poteto-mode"
 test "$home/.gemini/config/skills" -ef "$a/skills"
 test "$home/.claude/agents/poteto-agent.md" -ef "$a/agents/poteto-agent.md"
 test "$(cat "$home/.claude/agents/comment-sicko.md")" = keep
+test "$home/.t3/userdata/providers/antigravity/p/config/hooks.json" -ef "$a/antigravity/hooks.json"
+python3 -c 'import json, sys; assert sorted(json.load(open(sys.argv[1]))) == ["agents", "other"]' "$home/.gemini/config/hooks.json"
+test "$(sh bin/session-check antigravity)" = '{}'
+touch "$a/dirty"
+sh bin/session-check antigravity | python3 -c 'import json, sys; assert "1 uncommitted" in json.load(sys.stdin)["injectSteps"][0]["systemMessage"]["systemMessage"]'
+sh bin/session-check | grep -q '^~/.agents is out of step'
 test -z "$(python3 bin/lead-check < /dev/null)"
 echo 'sync migration and repeat run OK'

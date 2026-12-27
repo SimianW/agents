@@ -1,0 +1,18 @@
+{
+  "agents": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "sh \"$HOME/.agents/bin/session-check\" antigravity",
+        "timeout": 10
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 \"$HOME/.agents/bin/poteto-sticky\"",
+        "timeout": 10
+      }
+    ]
+  }
+}

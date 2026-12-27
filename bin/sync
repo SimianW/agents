@@ -1,7 +1,7 @@
 #!/bin/sh
 # Run by the agents-sync timer: pull ~/.agents, keep ~/.claude/skills links in step with skills/,
-# link ~/.claude/rules to claude/rules, and link Antigravity's global rules and skills in ~/.gemini
-# to this repo.
+# link ~/.claude/rules to claude/rules, link Antigravity's global rules and skills in ~/.gemini to this
+# repo, and install its hooks.
 set -eu
 A="$HOME/.agents"
 L="$HOME/.claude/skills"
@@ -36,12 +36,37 @@ if [ ! -e "$R" ] && [ ! -L "$R" ]; then ln -s ../.agents/claude/rules "$R"
 elif [ ! "$R" -ef "$A/claude/rules" ]; then echo "agents-sync: $R exists and is not a link to $A/claude/rules; left as is" >&2
 fi
 # Antigravity reads global rules from ~/.gemini/AGENTS.md and skills from ~/.gemini/config/skills.
-# T3 Code runs it with a private --gemini-dir and links both of these into it at session start.
+# T3 Code runs it with a private --gemini-dir and passes both of these on at session start.
 G="$HOME/.gemini"
 mkdir -p "$G/config"
 for p in "AGENTS.md:$A/AGENTS.md" "config/skills:$A/skills"; do
   l="$G/${p%%:*}" t="${p#*:}"
   if [ ! -e "$l" ] && [ ! -L "$l" ]; then ln -s "$t" "$l"
   elif [ ! "$l" -ef "$t" ]; then echo "agents-sync: $l exists and is not a link to $t; left as is" >&2
+  fi
+done
+# Other tools keep hooks in ~/.gemini/config/hooks.json, so only our `agents` entry is written there.
+python3 - "$A/antigravity/hooks.json" "$G/config/hooks.json" <<'PY' || echo "agents-sync: $G/config/hooks.json was not updated" >&2
+import json, os, sys
+source, target = sys.argv[1:]
+target = os.path.realpath(target)
+ours = json.load(open(source))
+text = open(target).read() if os.path.exists(target) else ""
+hooks = json.loads(text) if text.strip() else {}
+merged = {**hooks, **ours}
+if merged != hooks:
+    temporary = target + ".agents-sync"
+    with open(temporary, "w") as f:
+        f.write(json.dumps(merged, indent=2) + "\n")
+    if os.path.exists(target):
+        os.chmod(temporary, os.stat(target).st_mode & 0o777)
+    os.replace(temporary, target)
+PY
+# T3 Code does not pass hooks on, so link ours into each of its private profiles.
+for d in "$HOME"/.t3/userdata/providers/antigravity/*/config; do
+  [ -d "$d" ] || continue
+  l="$d/hooks.json"
+  if [ ! -e "$l" ] && [ ! -L "$l" ]; then ln -s "$A/antigravity/hooks.json" "$l"
+  elif [ ! "$l" -ef "$A/antigravity/hooks.json" ]; then echo "agents-sync: $l exists and is not a link to $A/antigravity/hooks.json; left as is" >&2
   fi
 done

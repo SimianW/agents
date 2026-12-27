@@ -23,4 +23,20 @@ check b 'fix this:\n/poteto-mode' on
 check b '$poteto-mode off' off
 check b '/poteto-mode offline cache bug' on
 check '../evil' '/poteto-mode' silent
+agy() { # conversation, invocationNum, user text as JSON text, expected: on | off | silent
+  out=$(printf '{"conversationId":"%s","invocationNum":%s,"lastUserInput":"<t3_code_instructions>\\n/poteto-mode\\n</t3_code_instructions>\\n%s"}' "$1" "$2" "$3" | python3 "$hook")
+  got=$(printf '%s' "$out" | python3 -c '
+import json, sys
+steps = json.load(sys.stdin).get("injectSteps")
+text = steps[0]["systemMessage"]["systemMessage"] if steps else ""
+print("off" if "turned poteto-mode off" in text else "on" if text else "silent")')
+  [ "$got" = "$4" ] || { echo "FAIL antigravity [$1/$2] $3: expected $4, got $got"; exit 1; }
+}
+agy c 0 'hello' silent
+agy c 0 '/poteto-mode fix it' on
+agy c 1 '/poteto-mode fix it' silent
+agy c 0 'next' on
+agy c 0 '/poteto-mode off' off
+agy c 0 'next' silent
+agy '../evil' 0 '/poteto-mode' silent
 echo "poteto-sticky: ok"
