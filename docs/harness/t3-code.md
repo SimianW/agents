@@ -104,6 +104,7 @@ An individual implementation assignment, Swarm worker, Arena runner, reviewer or
   - **Outside `/poteto-mode`:** follow T3's default rule—never call `preview_*` unasked to verify edits.
   - T3's built-in preview browser cannot load Chrome extensions; extension repos still use their project-local `verify-*` skill or Playwright harness.
 - **Charts, diagrams, and mockups (`ketchup`, `benchmark-checklist`, `/visualize`):** pass self-contained HTML to `html_preview`, then `html_render` inline. Never start a local server for inline display. If the user asks for an image file to post or send elsewhere, save a `.png` file and return its path instead of `html_render`.
+- **Explanations (`how`, `why`):** the figure is part of the answer. Before presenting, read [t3-visual](../../skills/t3-visual/SKILL.md) and apply its trigger to the user's question. When it fires, build the figure from the subagent's findings and let t3-visual set the reply's shape and length. Present only once `html_render` has returned.
 - **Mobile simulators:** use `device_list`, `device_open`, `device_screenshot`, and `device_close`.
 - **Missing `control-cli`:** drive CLIs and TUIs through shell/PTY harnesses.
 
