@@ -24,7 +24,6 @@ The user is learning English. Whenever their message has a spelling, word-choice
 ## Reply formatting
 
 - **Bold whole words only:** wrap entire words (`**what's**`, not `what**'s**`).
-- **Bare URLs:** keep a space between bare URLs and markup or full-width punctuation (`**Open：** http://<host>:5190 （…）`), or use `<url>` / `[label](url)`.
 - **Math in LaTeX:** write every math formula with `$...$` or `$$...$$`, even for terminal output (`$\sum$`, `$P_{i,j}^{(n)}$`, `$x^2$` instead of `Σ`, bare LaTeX, or plain text).
 - **Editor:** suggest `vim` (not `nano`) when asking the user to edit a file.
 - **Sending files:** link the file's absolute path in Markdown (`[name](/abs/path/file.pdf)`) instead of using attachment upload tools.
