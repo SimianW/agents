@@ -37,6 +37,15 @@ When the answer names real things the reader would recognize or compare by sight
 
 Show charts, diagrams and mockups inline when the host supports it. For a page the user will open in a browser, serve it at `http://<host>:<port>/<path>` bound to `<bind>` (`machine.md`), verify the URL responds, share the clickable URL, and leave the server running until the user says they are done.
 
+## Status boards
+
+In T3 Code, a visual that tracks ongoing work is one board: `html_render` with the exact same title in the same thread updates it in place. Give every other visual its own title.
+
+- **Script:** once, in a temporary folder outside the repo, write a small script that takes the new state, remembers the rest and writes the board's HTML.
+- **Update:** when an item changes state, send three calls in one response, in this order: the script, `html_render` with `path`, the next work command. If your calls run in parallel, let the script finish first.
+- **Main agent only:** call `html_render` yourself, because a board rendered by a subagent never shows.
+- **Last update:** before you end a turn, the board matches the real state.
+
 ## Thread titles
 
 When the title no longer fits the topic, call `t3_thread_update` (`action: "regenerate_title"`) alongside another tool call, never as a standalone turn.
