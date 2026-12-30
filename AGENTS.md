@@ -47,7 +47,7 @@ In T3 Code, a visual that tracks ongoing work is one board: `html_render` with t
 
 ## Thread titles
 
-When the title no longer fits the topic, call `t3_thread_update` (`action: "regenerate_title"`) alongside another tool call, never as a standalone turn.
+When a user message changes the subject, or a vague opening gets its real subject, start that turn with `t3_thread_update` (`action: "regenerate_title"`), batched with any other tool calls. T3 Code titles only the first message by itself.
 
 ## Steering files
 
